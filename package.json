@@ -13,6 +13,7 @@
     "scrape": "tsx src/scraper/run.ts",
     "lock": "tsx src/scraper/lock.ts",
     "bot": "tsx src/scraper/bot-sync.ts",
+    "mail": "tsx src/scraper/mail-sync.ts",
     "notify": "tsx src/scraper/notify.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"

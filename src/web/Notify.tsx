@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { describe, encode, MAX_CODE } from "../shared/criteria.ts";
 import type { ListingsFile } from "../shared/types.ts";
 import { CriteriaFields } from "./CriteriaFields.tsx";
+import { MailSignup } from "./MailSignup.tsx";
 import { applyFilters, DEFAULT_FILTERS, type Filters, toCriteria } from "./filters.ts";
 
 interface Props {
@@ -11,26 +11,13 @@ interface Props {
 }
 
 export function Notify({ data, filters, onChange }: Props) {
-  const [copied, setCopied] = useState(false);
-  const set = (patch: Partial<Filters>) => {
-    setCopied(false);
-    onChange({ ...filters, ...patch });
-  };
+  const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const criteria = toCriteria(filters);
   const code = encode(criteria);
   const access = data.telegramAccess ?? "";
   const tooLong = access.length + code.length > MAX_CODE;
   const matching = applyFilters(data.listings, { ...filters, onlyNew: false, onlySaved: false }, new Set()).length;
   const { dayIntervalMinutes: day, nightIntervalMinutes: night } = data.settings;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-    } catch {
-      // Koden står i klartext bredvid och går att markera.
-    }
-  };
 
   return (
     <section className="notify">
@@ -50,15 +37,27 @@ export function Notify({ data, filters, onChange }: Props) {
         <p><strong>Du bevakar:</strong> {describe(criteria)}</p>
         <p className="muted">{matching} av {data.listings.length} lägenheter matchar just nu.</p>
         {matching === 0 && criteria.text && criteria.municipalities.length > 0 && (
-          <p>Både området och kommunen måste stämma. Vill du bevaka Farsta och hela Nacka, skapa två bevakningar.</p>
+          <p>Både området och kommunen måste stämma. Vill du bevaka både Farsta och Nacka, skriv "Farsta, Nacka" som område och låt kommun stå på Alla.</p>
         )}
-        <button type="button" className="link" onClick={() => { setCopied(false); onChange({ ...DEFAULT_FILTERS, sort: filters.sort }); }}>Rensa val</button>
+        <button type="button" className="link" onClick={() => onChange({ ...DEFAULT_FILTERS, sort: filters.sort })}>Rensa val</button>
       </div>
 
       {tooLong ? (
-        <p className="error-text">Valen får inte plats i en bevakning. Korta sökordet eller välj färre hyresvärdar. Du kan ha upp till fem bevakningar.</p>
+        <p className="error-text">Valen får inte plats i en bevakning. Korta sökordet eller välj färre hyresvärdar. </p>
       ) : (
         <ul className="channels">
+          <li>
+            <h3>Mejl</h3>
+            {data.mailRelay ? (
+              <>
+                <p>Skriv din adress, så får du ett mejl när något nytt matchar valen ovan. Anmäl dig igen om du vill ändra valen.</p>
+                <MailSignup secret={data.mailRelay} code={code} wait={night} />
+                <p className="muted">Adressen sparas krypterat och syns inte för andra. Varje mejl har en länk för att avsluta.</p>
+              </>
+            ) : (
+              <p>Mejlnotiser är inte påslagna än.</p>
+            )}
+          </li>
           <li>
             <h3>Telegram</h3>
             {data.telegramBot ? (
@@ -76,12 +75,6 @@ export function Notify({ data, filters, onChange }: Props) {
             <p>Alla nya lägenheter i din RSS-läsare, utan filter och utan att något sparas om dig.</p>
             <a className="quiet" href="./data/feed.xml">Öppna RSS-flödet</a>
           </li>}
-          <li>
-            <h3>Mejl</h3>
-            <p>Mejllistan sköts för hand av den som driver sidan. Skicka med din kod om du vill stå på den.</p>
-            <p><code>{code}</code></p>
-            <button type="button" className="quiet" onClick={copy}>{copied ? "Koden är kopierad" : "Kopiera koden"}</button>
-          </li>
         </ul>
       )}
       <p className="muted note-text">

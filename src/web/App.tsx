@@ -7,6 +7,7 @@ import { FilterPanel } from "./FilterPanel.tsx";
 import { Invite } from "./Invite.tsx";
 import { ListingRow } from "./ListingRow.tsx";
 import { ManualList, NameBoard, SourceDetails } from "./Landlords.tsx";
+import { Leave } from "./MailSignup.tsx";
 import { Notify } from "./Notify.tsx";
 import { Unlock } from "./Unlock.tsx";
 import { useStored } from "./useStored.ts";
@@ -21,6 +22,7 @@ const VIEWS: [View, string][] = [
 const viewFromHash = (): View => VIEWS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "lagenheter";
 
 // Läses en gång när sidan laddas, eftersom nyckeln samtidigt tas bort ur adressfältet.
+const leaveLink = location.hash.match(/^#avsluta=(.+)$/)?.[1] ?? null;
 const linkedKey = __LOCKED__ ? keyFromLink() : null;
 if (linkedKey) rememberKey(linkedKey);
 const initialKey = () => (__LOCKED__ ? (linkedKey ?? rememberedKey()) : null);
@@ -81,6 +83,7 @@ export function App() {
     const tick = setInterval(() => setNow(Date.now()), 60_000);
     const onVisible = () => document.visibilityState === "visible" && void load();
     const onHash = () => {
+      if (location.hash.startsWith("#avsluta=")) return location.reload();
       const linked = keyFromLink();
       if (linked) unlock(linked, true);
       setView(viewFromHash());
@@ -119,6 +122,7 @@ export function App() {
   // Två missade nattkontroller i rad betyder att något har stannat.
   const stale = data ? hoursSince(data.updatedAt, now) > (data.settings.nightIntervalMinutes * 2) / 60 : false;
 
+  if (leaveLink) return <Leave link={leaveLink} />;
   if (__LOCKED__ && !data) return <Unlock busy={busy} problem={problem} onUnlock={unlock} />;
 
   return (

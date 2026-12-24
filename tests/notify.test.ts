@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mailFor, parseSubscribers } from "../src/scraper/mail.ts";
+import { applyMail, emptyBook, leaveTokenOf, lockBook, mailsFor, openBook, relaySecretOf, welcomeMail } from "../src/scraper/mail.ts";
 import { accessOf, applyUpdates, decrypt, encrypt, notificationsFor, type Subscriptions } from "../src/scraper/telegram.ts";
+import { pack, type RelayMessage, unpack } from "../src/shared/relay.ts";
 import { type Criteria, decode, encode, matches, MAX_CODE, NO_CRITERIA } from "../src/shared/criteria.ts";
 import { ALL_LANDLORDS } from "../src/shared/landlords.ts";
 import { MUNICIPALITIES } from "../src/shared/municipalities.ts";
@@ -93,10 +94,31 @@ test("prenumerationer krypteras med botens nyckel", () => {
   assert.throws(() => decrypt(data, "token-b"));
 });
 
-test("mejllistan", () => {
-  const { subscribers, invalidRows } = parseSubscribers(`a@x.se\n\nb@x.se ${encode({ ...NO_CRITERIA, maxRent: 5000 })}\ninte-en-adress\nc@x.se trasigkod`);
-  assert.equal(subscribers.length, 2);
-  assert.deepEqual(invalidRows, [4, 5]);
-  assert.match(mailFor(subscribers[0]!, [listing()], SITE)!.subject, /Lysviksgatan 89, Farsta/);
-  assert.equal(mailFor(subscribers[1]!, [listing()], SITE), null);
+test("mejl: anmälan, ändring, notis och avslut", async () => {
+  const pw = "abcd efgh ijkl mnop";
+  const secret = relaySecretOf(pw);
+  const send = async (id: string, message: RelayMessage) => ({ id, message: await unpack(await pack(message, secret), secret) });
+  const book = emptyBook();
+  const cheap = encode({ ...NO_CRITERIA, maxRent: 5000 });
+  const all = encode(NO_CRITERIA);
+  const join = (address: string, code: string): RelayMessage => ({ type: "join", address, code, at: 1 });
+
+  assert.deepEqual(applyMail(book, [await send("1", join(" Anna@X.se ", cheap)), await send("2", join("a@x.se,b@x.se", all)), await send("3", join("c@x.se", "trasig"))], pw, 1000), ["anna@x.se"]);
+  assert.deepEqual(applyMail(book, [await send("1", join("anna@x.se", cheap))], pw, 1000), [], "samma meddelande behandlas en gång");
+  assert.deepEqual(mailsFor(book, [listing()], pw, SITE), [], "för dyr");
+  assert.deepEqual(applyMail(book, [await send("4", join("anna@x.se", all))], pw, 1000), ["anna@x.se"], "ny anmälan ersätter");
+  const [mail] = mailsFor(book, [listing()], pw, SITE);
+  assert.match(mail!.subject, /Lysviksgatan 89, Farsta/);
+  assert.match(welcomeMail("anna@x.se", all, pw, SITE, [listing()]).text, /Just nu finns 1 som matchar/);
+
+  const locked = lockBook(book, pw);
+  assert.deepEqual(openBook(locked, "abcdefghijklmnop"), book, "mellanslag i applösenordet spelar ingen roll");
+  assert.throws(() => openBook(locked, "fel"));
+
+  const token = mail!.text.match(/#avsluta=[^.]+\.(\S+)/)![1]!;
+  assert.equal(token, leaveTokenOf(pw, "anna@x.se"));
+  applyMail(book, [await send("5", { type: "leave", token, at: 1 })], pw, 1000);
+  assert.deepEqual(book.subscribers, {});
+  assert.equal(await unpack(await pack(join("a@x.se", all), "annan hemlighet"), secret), null);
+  assert.equal(await unpack("skräp", secret), null);
 });

@@ -41,7 +41,7 @@ const commands: Record<string, () => Promise<void>> = {
     await writeFile(`${SAVE}/meta.json`, JSON.stringify({ updatedAt }));
     if (isPrivate) await writeFile(`${SAVE}/state.enc`, JSON.stringify(await seal(files, keys)));
     else for (const [name, text] of Object.entries(files)) await writeFile(`${SAVE}/${name}`, text);
-    if ((await readText(`${DATA}/subscriptions.enc`)) !== null) await copyFile(`${DATA}/subscriptions.enc`, `${SAVE}/subscriptions.enc`);
+    for (const name of ["subscriptions.enc", "mail.enc"]) if ((await readText(`${DATA}/${name}`)) !== null) await copyFile(`${DATA}/${name}`, `${SAVE}/${name}`);
   },
 
   async site() {

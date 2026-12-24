@@ -11,10 +11,6 @@ on:
         description: Startad av timern (följer intervallet i inställningarna)
         type: boolean
         default: false
-      test_mail:
-        description: Skicka ett testmejl till alla på mejllistan
-        type: boolean
-        default: false
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
@@ -94,6 +90,14 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
 
+      - name: Hämta anmälningar till mejl
+        if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true'
+        continue-on-error: true
+        run: npm run mail
+        env:
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+
       - name: Spara data
         if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true'
         run: |
@@ -117,10 +121,8 @@ jobs:
         run: npm run notify
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TEST_MAIL: ${{ inputs.test_mail }}
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
-          MAIL_SUBSCRIBERS: ${{ secrets.MAIL_SUBSCRIBERS }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Lås innehållet på webbplatsen

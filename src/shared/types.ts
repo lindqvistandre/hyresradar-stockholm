@@ -64,6 +64,8 @@ export interface ListingsFile {
   telegramBot: string | null;
   /** Följer med i Telegram-länken när sidan är låst, så att bara den som kommit in kan prenumerera. */
   telegramAccess: string | null;
+  /** Hemligheten till brevlådan för mejlanmälan, eller null om mejl inte är påslaget. */
+  mailRelay: string | null;
   sources: SourceStatus[];
   listings: Listing[];
   recentlyRemoved: Listing[];

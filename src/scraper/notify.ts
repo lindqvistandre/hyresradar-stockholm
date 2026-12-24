@@ -1,8 +1,8 @@
-import type { Listing } from "../shared/types.ts";
+import type { Listing, ListingsFile } from "../shared/types.ts";
 import { ALLOCATION_LABEL } from "../shared/criteria.ts";
 import type { BotOutbox } from "./telegram.ts";
 import { summary } from "./feed.ts";
-import { sendMails } from "./mail.ts";
+import { mailsFor, openBook, sendMails, welcomeMail } from "./mail.ts";
 import { DATA, readJson, readText, SITE_URL } from "./site.ts";
 import { call, decrypt, notificationsFor, sendAll } from "./telegram.ts";
 
@@ -16,6 +16,16 @@ async function telegram(token: string) {
   const messages = [...(stored ? notificationsFor(decrypt(stored, token), fresh, SITE_URL) : []), ...outbox.replies];
   const failed = await sendAll(token, messages);
   console.log(`Telegram: ${messages.length - failed} skickade, ${failed} misslyckades.`);
+}
+
+async function mail(user: string, password: string) {
+  const confirm = await readJson<string[]>(".tmp/mail.json");
+  const stored = await readText(`${DATA}/mail.enc`);
+  if (!confirm || !stored) return;
+  const book = openBook(stored, password);
+  const listings = (await readJson<ListingsFile>(`${DATA}/listings.json`))?.listings ?? [];
+  const welcomes = confirm.map((address) => welcomeMail(address, book.subscribers[address]!, password, SITE_URL, listings));
+  await sendMails(user, password, [...mailsFor(book, fresh, password, SITE_URL), ...welcomes]);
 }
 
 const COLORS = { "först-till-kvarn": 0xe5674a, lottning: 0x5b9bd5, "värdens-val": 0x8fb573, okänd: 0x8a9a94 } as const;
@@ -52,11 +62,11 @@ async function discord(webhook: string, listings: Listing[]) {
   console.log(`Discord: ${listings.length} lägenheter skickade.`);
 }
 
-const { TELEGRAM_BOT_TOKEN, MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS, DISCORD_WEBHOOK_URL } = process.env;
+const { TELEGRAM_BOT_TOKEN, MAIL_USER, MAIL_APP_PASSWORD, DISCORD_WEBHOOK_URL } = process.env;
 // En kanal som krånglar får inte stoppa de andra.
 const jobs: [string, () => Promise<void>][] = [];
 if (TELEGRAM_BOT_TOKEN) jobs.push(["Telegram", () => telegram(TELEGRAM_BOT_TOKEN)]);
-if (MAIL_USER && MAIL_APP_PASSWORD) jobs.push(["Mejl", () => sendMails(MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS || MAIL_USER, fresh, SITE_URL, process.env.TEST_MAIL === "true")]);
+if (MAIL_USER && MAIL_APP_PASSWORD) jobs.push(["Mejl", () => mail(MAIL_USER, MAIL_APP_PASSWORD)]);
 if (DISCORD_WEBHOOK_URL) jobs.push(["Discord", () => discord(DISCORD_WEBHOOK_URL, fresh)]);
 console.log(`${fresh.length} nya lägenheter. Kanaler: ${jobs.map(([name]) => name).join(", ") || "inga"}.`);
 for (const [name, job] of jobs) {

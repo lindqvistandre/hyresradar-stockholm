@@ -58,15 +58,15 @@ Varje person väljer själv område, hyra, yta, rum, fördelning och hyresvärd 
 
 Boten läser meddelanden vid varje kontroll, så svaren dröjer några minuter. Prenumerationerna ligger krypterade på grenen `data` med en nyckel som härleds ur botens nyckel. Byter du nyckel börjar listan om från noll. Kommandon: `/lista`, `/bort 1`, `/stopp`.
 
-### Mejl, för dig och dem du lägger till
+### Mejl, för alla som kan låsa upp sidan
 
-1. Använd gärna ett separat Gmail-konto. Slå på tvåstegsverifiering och skapa ett applösenord på https://myaccount.google.com/apppasswords.
+Var och en skriver sin e-postadress under fliken Notiser och trycker på Få mejl. Du behöver inte sköta någon lista.
+
+1. Använd gärna ett separat Gmail-konto som avsändare. Slå på tvåstegsverifiering och skapa ett applösenord på https://myaccount.google.com/apppasswords.
 2. Spara `MAIL_USER` (Gmail-adressen) och `MAIL_APP_PASSWORD` (applösenordet).
-3. Spara `MAIL_SUBSCRIBERS` med en mottagare per rad: adress, mellanslag och koden från fliken Notiser. Utan kod skickas allt. Saknas `MAIL_SUBSCRIBERS` går alla mejl till `MAIL_USER`.
+3. Formuläret dyker upp på sidan efter nästa kontroll.
 
-4. Prova: Actions, "Uppdatera och publicera", "Run workflow", kryssa i "Skicka ett testmejl".
-
-Lägg bara till personer som själva har bett om det.
+Anmälan krypteras i webbläsaren och hämtas via ntfy.sh vid nästa kontroll. Adresserna ligger krypterade på grenen `data` och kan inte läsas av andra på sidan. En ny anmälan med samma adress ersätter den gamla. Varje mejl har en länk för att avsluta. Byter du applösenord behöver alla anmäla sig igen.
 
 ### RSS och Discord
 
