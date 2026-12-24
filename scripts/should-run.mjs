@@ -1,0 +1,30 @@
+// Avgör om det är dags att kontrollera hyresvärdarna. Workflowet väcks var 15:e minut,
+// och config/settings.json bestämmer hur ofta det faktiskt görs något.
+import { appendFileSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+/** GitHub startar ofta schemalagda körningar för sent, så ge några minuters marginal. */
+const SLACK_MINUTES = 7;
+
+export function isDue(settings, lastRun, now) {
+  if (!lastRun) return { due: true, reason: "ingen tidigare körning" };
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Stockholm" }).format(now));
+  const isDay = hour >= settings.dayStartsAtHour && hour < settings.dayEndsAtHour;
+  const interval = isDay ? settings.dayIntervalMinutes : settings.nightIntervalMinutes;
+  const elapsed = (now.getTime() - Date.parse(lastRun)) / 60_000;
+  return { due: elapsed >= interval - SLACK_MINUTES, reason: `${Math.round(elapsed)} min sedan förra, intervall ${interval} min` };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const settings = JSON.parse(readFileSync("config/settings.json", "utf8"));
+  let lastRun = null;
+  try {
+    lastRun = JSON.parse(readFileSync("public/data/listings.json", "utf8")).updatedAt;
+  } catch {
+    // Första körningen har ingen data.
+  }
+  const forced = process.env.GITHUB_EVENT_NAME !== "schedule";
+  const { due, reason } = isDue(settings, lastRun, new Date());
+  console.log(`${forced ? "Startad manuellt eller av en ändring" : reason}. ${forced || due ? "Kör." : "Hoppar över."}`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${forced || due}\n`);
+}

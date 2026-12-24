@@ -1,0 +1,8 @@
+{
+  "dayIntervalMinutes": 30,
+  "nightIntervalMinutes": 120,
+  "dayStartsAtHour": 6,
+  "dayEndsAtHour": 23,
+  "newForHours": 24,
+  "disabledSources": []
+}

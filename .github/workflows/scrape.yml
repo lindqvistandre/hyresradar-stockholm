@@ -1,0 +1,120 @@
+name: Uppdatera och publicera
+
+on:
+  schedule:
+    # Väcker jobbet var 15:e minut. Hur ofta sidorna kontrolleras styrs i config/settings.json.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+# En körning i taget, så att två aldrig skriver till data-grenen samtidigt.
+concurrency:
+  group: uppdatera
+  cancel-in-progress: false
+
+env:
+  REPO_PRIVATE: ${{ github.event.repository.private }}
+
+jobs:
+  update:
+    # Schemat vilar medan repot är privat, eftersom privata repon har begränsat med gratisminuter.
+    if: github.event_name != 'schedule' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      deploy: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Hämta tidigare data
+        run: |
+          mkdir -p public/data
+          if git ls-remote --exit-code --heads origin data > /dev/null; then
+            git fetch --depth 1 origin data
+            git archive FETCH_HEAD | tar -x -C public/data
+          fi
+
+      - name: Är det dags?
+        id: gate
+        run: node scripts/should-run.mjs
+
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.due == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installera
+        if: steps.gate.outputs.due == 'true'
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Tester
+        if: steps.gate.outputs.due == 'true' && github.event_name != 'schedule'
+        run: npm test
+
+      - name: Kontrollera hyresvärdarna
+        if: steps.gate.outputs.due == 'true'
+        run: npm run scrape
+
+      - name: Spara data
+        if: steps.gate.outputs.due == 'true'
+        run: |
+          # Grenen data har alltid exakt en commit, så historiken växer inte.
+          cd public/data
+          rm -rf .git
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history.json listings.json feed.xml diagnostics.json
+          git commit -q -m "Data $(date -u +%FT%RZ)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          rm -rf .git
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Skicka notiser
+        if: steps.gate.outputs.due == 'true'
+        continue-on-error: true
+        run: npm run notify
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Bygg webbplatsen
+        if: steps.gate.outputs.due == 'true'
+        run: npm run build
+
+      - name: Förbered publicering
+        id: upload
+        if: steps.gate.outputs.due == 'true' && env.REPO_PRIVATE != 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+      - name: Håll schemat vid liv
+        # GitHub stänger av scheman i repon utan aktivitet på 60 dagar. Det här förnyar dem.
+        if: github.event_name == 'schedule' && steps.gate.outputs.due == 'true'
+        continue-on-error: true
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/scrape.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  deploy:
+    needs: update
+    if: needs.update.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

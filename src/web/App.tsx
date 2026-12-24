@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ListingsFile } from "../shared/types.ts";
+import { ago, hoursSince, time } from "./format.ts";
+import { applyFilters, DEFAULT_FILTERS, type Filters } from "./filters.ts";
+import { FilterPanel } from "./FilterPanel.tsx";
+import { ListingRow } from "./ListingRow.tsx";
+import { ManualList, NameBoard, SourceDetails } from "./Landlords.tsx";
+import { useStored } from "./useStored.ts";
+
+type View = "lagenheter" | "hyresvardar" | "borttagna" | "kolla-sjalv";
+const VIEWS: [View, string][] = [
+  ["lagenheter", "Lägenheter"],
+  ["hyresvardar", "Hyresvärdar"],
+  ["borttagna", "Nyss borta"],
+  ["kolla-sjalv", "Kolla själv"],
+];
+const viewFromHash = (): View => VIEWS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "lagenheter";
+
+export function App() {
+  const [data, setData] = useState<ListingsFile | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const [view, setView] = useState<View>(viewFromHash);
+  const [filters, setFilters] = useStored<Filters>("filter", DEFAULT_FILTERS, (stored) => ({ ...DEFAULT_FILTERS, ...stored }));
+  const [savedIds, setSavedIds] = useStored<string[]>("sparade", []);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? "dark");
+  const saved = useMemo(() => new Set(savedIds), [savedIds]);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch(`./data/listings.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(String(response.status));
+      setData((await response.json()) as ListingsFile);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+    setNow(Date.now());
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const refresh = setInterval(load, 5 * 60_000);
+    const tick = setInterval(() => setNow(Date.now()), 60_000);
+    const onVisible = () => document.visibilityState === "visible" && void load();
+    const onHash = () => setView(viewFromHash());
+    document.addEventListener("visibilitychange", onVisible);
+    addEventListener("hashchange", onHash);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
+      removeEventListener("hashchange", onHash);
+    };
+  }, [load]);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    setTheme(next);
+    try {
+      localStorage.setItem("tema", next);
+    } catch {
+      // Temat gäller då bara den här gången.
+    }
+  };
+  const toggleSaved = (id: string) => setSavedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const showSource = (source: string) => {
+    setFilters({ ...DEFAULT_FILTERS, source });
+    location.hash = "lagenheter";
+    scrollTo({ top: 0 });
+  };
+
+  const shown = useMemo(() => (data ? applyFilters(data.listings, filters, saved) : []), [data, filters, saved]);
+  const fresh = data?.listings.filter((l) => l.isNew).length ?? 0;
+  const watched = data?.sources.filter((s) => s.status !== "disabled") ?? [];
+  const failing = watched.filter((s) => s.status === "error");
+  // Två missade nattkontroller i rad betyder att något har stannat.
+  const stale = data ? hoursSince(data.updatedAt, now) > (data.settings.nightIntervalMinutes * 2) / 60 : false;
+
+  return (
+    <>
+      <header className="top">
+        <div className="wrap">
+          <div className="top-row">
+            <a className="brand" href="#lagenheter">Hyresradar Stockholm</a>
+            <button type="button" className="quiet" onClick={toggleTheme}>{theme === "dark" ? "Ljust tema" : "Mörkt tema"}</button>
+          </div>
+          {data && (
+            <>
+              <h1>
+                {data.listings.length} {data.listings.length === 1 ? "lägenhet" : "lägenheter"} att söka utan kötid
+                {fresh > 0 && <>, {fresh} {fresh === 1 ? "ny" : "nya"} senaste dygnet</>}
+              </h1>
+              <p className="lede">
+                Privata hyresvärdar i Stockholms län. Kontrollerade kl. {time(data.updatedAt)}, {ago(data.updatedAt, now)}.{" "}
+                <a className="health" href="#hyresvardar">
+                  <span className={`dot ${failing.length ? "error" : "ok"}`} aria-hidden="true" />
+                  {failing.length === 0
+                    ? `Alla ${watched.length} hyresvärdar svarade`
+                    : `${failing.length} av ${watched.length} hyresvärdar kunde inte läsas`}
+                </a>
+              </p>
+            </>
+          )}
+          <nav aria-label="Vyer">
+            {VIEWS.map(([id, label]) => (
+              <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{label}</a>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="wrap">
+        {stale && data && (
+          <p className="notice" role="status">
+            Uppgifterna är från {ago(data.updatedAt, now).replace("för ", "").replace(" sedan", "")} tillbaka i tiden. Kontrollera hos hyresvärden att lägenheten finns kvar.
+          </p>
+        )}
+        {!data && !failed && <p className="empty">Hämtar lägenheter</p>}
+        {!data && failed && (
+          <div className="empty">
+            <p>Det gick inte att hämta lägenheterna. Kontrollera din anslutning och försök igen.</p>
+            <button type="button" className="primary" onClick={load}>Försök igen</button>
+          </div>
+        )}
+
+        {data && view === "lagenheter" && (
+          <div className="columns">
+            <section aria-label="Lägenheter">
+              <FilterPanel data={data} filters={filters} onChange={setFilters} shown={shown.length} />
+              {shown.length === 0 ? (
+                <div className="empty">
+                  <p>
+                    {data.listings.length === 0
+                      ? "Inga lägenheter ligger ute just nu. Sidan uppdateras av sig själv när något dyker upp."
+                      : "Inga lägenheter matchar dina filter."}
+                  </p>
+                  {data.listings.length > 0 && (
+                    <button type="button" className="primary" onClick={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}>Rensa filter</button>
+                  )}
+                </div>
+              ) : (
+                <ul className="listings">
+                  {shown.map((listing) => (
+                    <ListingRow key={listing.id} listing={listing} now={now} saved={saved.has(listing.id)} onSave={toggleSaved} />
+                  ))}
+                </ul>
+              )}
+            </section>
+            <aside>
+              <NameBoard sources={watched} now={now} onSelect={showSource} />
+            </aside>
+          </div>
+        )}
+
+        {data && view === "hyresvardar" && (
+          <>
+            <div className="board-inline"><NameBoard sources={watched} now={now} onSelect={showSource} /></div>
+            <SourceDetails data={data} now={now} onSelect={showSource} />
+          </>
+        )}
+
+        {data && view === "borttagna" && (
+          <section>
+            <h2>Annonser som försvunnit de senaste 14 dagarna</h2>
+            <p className="intro">Bra för att se vad som brukar släppas och hur länge det ligger ute.</p>
+            {data.recentlyRemoved.length === 0 ? (
+              <p className="empty">Ingen annons har försvunnit sedan bevakningen började.</p>
+            ) : (
+              <ul className="listings">
+                {data.recentlyRemoved.map((listing) => <ListingRow key={listing.id} listing={listing} now={now} />)}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {view === "kolla-sjalv" && <ManualList />}
+      </main>
+
+      <footer className="wrap">
+        <p>
+          Gratis och utan inloggning. Du söker alltid direkt hos hyresvärden. Betala aldrig för ett hyreskontrakt, det är olagligt att ta betalt för det.
+        </p>
+        <p>
+          <a href="./data/feed.xml">RSS med nya lägenheter</a> <a href={`https://github.com/${__REPO__}`}>Källkod och inställningar</a>
+        </p>
+      </footer>
+    </>
+  );
+}
