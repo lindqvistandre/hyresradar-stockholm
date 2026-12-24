@@ -62,12 +62,16 @@ export interface ListingsFile {
   settings: Settings;
   /** Namnet på Telegram-boten, eller null om den inte är påslagen. */
   telegramBot: string | null;
+  /** Följer med i Telegram-länken när sidan är låst, så att bara den som kommit in kan prenumerera. */
+  telegramAccess: string | null;
   sources: SourceStatus[];
   listings: Listing[];
   recentlyRemoved: Listing[];
 }
 
 export interface Settings {
+  /** Sant: sidan är låst och kräver en nyckel ur SITE_KEYS. */
+  private: boolean;
   dayIntervalMinutes: number;
   nightIntervalMinutes: number;
   dayStartsAtHour: number;

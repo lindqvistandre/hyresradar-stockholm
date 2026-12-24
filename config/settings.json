@@ -1,4 +1,5 @@
 {
+  "private": true,
   "dayIntervalMinutes": 15,
   "nightIntervalMinutes": 60,
   "dayStartsAtHour": 6,

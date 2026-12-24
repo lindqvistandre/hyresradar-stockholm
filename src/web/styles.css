@@ -54,6 +54,7 @@ a { color: inherit; }
 
 /* Sidhuvud */
 .top { border-bottom: 1px solid var(--line); }
+.primary:disabled { opacity: 0.6; cursor: default; }
 .top-row { display: flex; justify-content: space-between; align-items: center; padding-block: 0.75rem; }
 .brand { font-weight: 700; text-decoration: none; }
 .top h1 { font-size: clamp(1.75rem, 1.2rem + 2.8vw, 3rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.08; max-width: 22ch; padding-top: 1rem; }
@@ -110,6 +111,13 @@ legend { padding: 0; color: var(--muted); font-size: 0.9rem; }
 .chosen { margin-left: auto; text-align: right; }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0 0.75rem; padding: 0 0.75rem 0.5rem; max-height: 17rem; overflow-y: auto; }
 .watch { display: inline-block; padding-block: 0.6rem; font-weight: 600; text-underline-offset: 3px; }
+
+.top-actions { display: flex; gap: 0.5rem; }
+.unlock { display: grid; gap: 1rem; align-content: center; min-height: 85vh; max-width: 26rem; }
+.unlock h1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; }
+.unlock form { display: grid; gap: 0.25rem; justify-items: start; }
+.unlock .field { width: 100%; padding: 0; }
+.unlock .error-text { min-height: 1.5rem; }
 
 /* Notiser */
 .notify form { max-width: 720px; }

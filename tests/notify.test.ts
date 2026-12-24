@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mailFor, parseSubscribers } from "../src/scraper/mail.ts";
-import { applyUpdates, decrypt, encrypt, notificationsFor, type Subscriptions } from "../src/scraper/telegram.ts";
+import { accessOf, applyUpdates, decrypt, encrypt, notificationsFor, type Subscriptions } from "../src/scraper/telegram.ts";
 import { type Criteria, decode, encode, matches, MAX_CODE, NO_CRITERIA } from "../src/shared/criteria.ts";
 import { ALL_LANDLORDS } from "../src/shared/landlords.ts";
 import { MUNICIPALITIES } from "../src/shared/municipalities.ts";
@@ -58,6 +58,21 @@ test("boten sparar, visar och tar bort bevakningar", () => {
   subs["7"] = [encode(full)];
   applyUpdates(subs, [{ update_id: 99, my_chat_member: { chat: { id: 7 }, new_chat_member: { status: "kicked" } } }], [], SITE);
   assert.deepEqual(subs, {}, "den som blockerar boten raderas");
+});
+
+test("på en låst sida släpper boten bara in den som har en länk därifrån", () => {
+  const access = accessOf("token");
+  assert.match(access, /^[A-Za-z0-9]{8}$/);
+  const subs: Subscriptions = {};
+  const talk = (text: string) => applyUpdates(subs, [say(text)], [listing()], SITE, access)[0]!.text;
+  for (const text of ["hej", "/start", "/lista", `/start ${encode(full)}`]) assert.match(talk(text), /privat/);
+  assert.deepEqual(subs, {});
+  assert.match(talk(`/start ${access}${encode(full)}`), /Klart/);
+  assert.deepEqual(subs["7"], [encode(full)]);
+  assert.match(talk("/lista"), /1\./);
+  talk(`/start ${encode(NO_CRITERIA)}`);
+  assert.equal(subs["7"]!.length, 1);
+  assert.ok((access + encode(full)).length <= MAX_CODE);
 });
 
 test("notiser: en per lägenhet, först till kvarn först, många slås ihop", () => {

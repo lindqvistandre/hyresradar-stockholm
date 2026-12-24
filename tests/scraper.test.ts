@@ -82,7 +82,7 @@ test("läser kort från Heimstaden, Stena och Lundbergs", () => {
   assert.deepEqual([l.municipality, l.rent, l.rooms, l.sqm, l.features], ["Södertälje", 8496, 2, 63, ["Balkong", "Hiss"]]);
 });
 
-const settings: Settings = { dayIntervalMinutes: 30, nightIntervalMinutes: 120, dayStartsAtHour: 6, dayEndsAtHour: 23, newForHours: 24, disabledSources: [] };
+const settings: Settings = { private: true, dayIntervalMinutes: 30, nightIntervalMinutes: 120, dayStartsAtHour: 6, dayEndsAtHour: 23, newForHours: 24, disabledSources: [] };
 const raw = (externalId: string): RawListing => ({
   externalId, title: `Gatan ${externalId}`, area: "Farsta", municipality: "Stockholm", rooms: 2, sqm: 50, rent: 9000, availableFrom: null, url: `https://x.se/${externalId}`,
 });

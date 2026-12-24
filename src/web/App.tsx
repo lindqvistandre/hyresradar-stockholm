@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ListingsFile } from "../shared/types.ts";
 import { ago, hoursSince, time } from "./format.ts";
 import { applyFilters, DEFAULT_FILTERS, type Filters } from "./filters.ts";
+import { keyFromLink, loadListings, rememberedKey, rememberKey } from "./data.ts";
 import { FilterPanel } from "./FilterPanel.tsx";
 import { ListingRow } from "./ListingRow.tsx";
 import { ManualList, NameBoard, SourceDetails } from "./Landlords.tsx";
 import { Notify } from "./Notify.tsx";
+import { Unlock } from "./Unlock.tsx";
 import { useStored } from "./useStored.ts";
 
 type View = "lagenheter" | "notiser" | "hyresvardar" | "borttagna";
@@ -17,9 +19,17 @@ const VIEWS: [View, string][] = [
 ];
 const viewFromHash = (): View => VIEWS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "lagenheter";
 
+// Läses en gång när sidan laddas, eftersom nyckeln samtidigt tas bort ur adressfältet.
+const linkedKey = __LOCKED__ ? keyFromLink() : null;
+if (linkedKey) rememberKey(linkedKey);
+const initialKey = () => (__LOCKED__ ? (linkedKey ?? rememberedKey()) : null);
+
 export function App() {
   const [data, setData] = useState<ListingsFile | null>(null);
   const [failed, setFailed] = useState(false);
+  const [key, setKey] = useState(initialKey);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<"wrong-key" | "network" | null>(null);
   const [now, setNow] = useState(Date.now);
   const [view, setView] = useState<View>(viewFromHash);
   const [filters, setFilters] = useStored<Filters>("filter", DEFAULT_FILTERS, (stored) => ({ ...DEFAULT_FILTERS, ...stored }));
@@ -28,23 +38,52 @@ export function App() {
   const saved = useMemo(() => new Set(savedIds), [savedIds]);
 
   const load = useCallback(async () => {
+    if (__LOCKED__ && !key) return;
+    setBusy(true);
     try {
-      const response = await fetch(`./data/listings.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!response.ok) throw new Error(String(response.status));
-      setData((await response.json()) as ListingsFile);
+      const result = await loadListings(key);
+      if (result === "wrong-key") {
+        // Nyckeln är fel eller har dragits tillbaka. Visa inte heller det som redan hämtats.
+        rememberKey(null);
+        setKey(null);
+        setData(null);
+        setProblem("wrong-key");
+      } else {
+        setData(result);
+        setProblem(null);
+      }
       setFailed(false);
     } catch {
       setFailed(true);
+      setProblem("network");
     }
+    setBusy(false);
     setNow(Date.now());
-  }, []);
+  }, [key]);
+
+  const unlock = (value: string, remember: boolean) => {
+    rememberKey(remember ? value : null);
+    setProblem(null);
+    if (value === key) void load();
+    else setKey(value);
+  };
+  const logOut = () => {
+    rememberKey(null);
+    setKey(null);
+    setData(null);
+    setProblem(null);
+  };
 
   useEffect(() => {
     void load();
     const refresh = setInterval(load, 5 * 60_000);
     const tick = setInterval(() => setNow(Date.now()), 60_000);
     const onVisible = () => document.visibilityState === "visible" && void load();
-    const onHash = () => setView(viewFromHash());
+    const onHash = () => {
+      const linked = keyFromLink();
+      if (linked) unlock(linked, true);
+      setView(viewFromHash());
+    };
     document.addEventListener("visibilitychange", onVisible);
     addEventListener("hashchange", onHash);
     return () => {
@@ -79,13 +118,18 @@ export function App() {
   // Två missade nattkontroller i rad betyder att något har stannat.
   const stale = data ? hoursSince(data.updatedAt, now) > (data.settings.nightIntervalMinutes * 2) / 60 : false;
 
+  if (__LOCKED__ && !data) return <Unlock busy={busy} problem={problem} onUnlock={unlock} />;
+
   return (
     <>
       <header className="top">
         <div className="wrap">
           <div className="top-row">
             <a className="brand" href="#lagenheter">Hyresradar Stockholm</a>
-            <button type="button" className="quiet" onClick={toggleTheme}>{theme === "dark" ? "Ljust tema" : "Mörkt tema"}</button>
+            <div className="top-actions">
+              <button type="button" className="quiet" onClick={toggleTheme}>{theme === "dark" ? "Ljust tema" : "Mörkt tema"}</button>
+              {__LOCKED__ && <button type="button" className="quiet" onClick={logOut}>Logga ut</button>}
+            </div>
           </div>
           {data && (
             <>
@@ -182,10 +226,10 @@ export function App() {
 
       <footer className="wrap">
         <p>
-          Gratis och utan inloggning. Du söker alltid direkt hos hyresvärden. Betala aldrig för ett hyreskontrakt, det är olagligt att ta betalt för det.
+          Du söker alltid direkt hos hyresvärden. Betala aldrig för ett hyreskontrakt, det är olagligt att ta betalt för det.
         </p>
         <p>
-          <a href="./data/feed.xml">RSS med nya lägenheter</a> <a href={`https://github.com/${__REPO__}`}>Källkod och inställningar</a>
+          {!__LOCKED__ && <a href="./data/feed.xml">RSS med nya lägenheter</a>} <a href={`https://github.com/${__REPO__}`}>Källkod och inställningar</a>
         </p>
       </footer>
     </>

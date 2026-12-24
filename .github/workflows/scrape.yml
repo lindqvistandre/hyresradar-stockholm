@@ -45,6 +45,8 @@ jobs:
       - name: Är det dags?
         id: gate
         run: node scripts/should-run.mjs
+        env:
+          SITE_KEYS: ${{ secrets.SITE_KEYS }}
 
       - uses: actions/setup-node@v7
         if: steps.gate.outputs.due == 'true'
@@ -62,6 +64,12 @@ jobs:
         if: steps.gate.outputs.due == 'true' && github.event_name != 'schedule'
         run: npm test
 
+      - name: Lås upp sparade data
+        if: steps.gate.outputs.due == 'true'
+        run: npm run lock open
+        env:
+          SITE_KEYS: ${{ secrets.SITE_KEYS }}
+
       - name: Kontrollera hyresvärdarna
         if: steps.gate.outputs.due == 'true'
         run: npm run scrape
@@ -69,31 +77,31 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
 
       - name: Läs meddelanden till Telegram-boten
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true'
         continue-on-error: true
         run: npm run bot
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
 
       - name: Spara data
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true'
         run: |
+          npm run lock save
           # Grenen data har alltid exakt en commit, så historiken växer inte.
-          cd public/data
-          rm -rf .git
+          cd .tmp/save
           git init -q -b data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history.json listings.json feed.xml diagnostics.json
-          if [ -f subscriptions.enc ]; then git add subscriptions.enc; fi
+          git add -A
           git commit -q -m "Data $(date -u +%FT%RZ)"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
           rm -rf .git
         env:
+          SITE_KEYS: ${{ secrets.SITE_KEYS }}
           GH_TOKEN: ${{ github.token }}
 
       - name: Skicka notiser
-        if: steps.gate.outputs.due == 'true'
+        if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true'
         continue-on-error: true
         run: npm run notify
         env:
@@ -103,9 +111,11 @@ jobs:
           MAIL_SUBSCRIBERS: ${{ secrets.MAIL_SUBSCRIBERS }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
-      - name: Dölj interna filer på webbplatsen
-        if: steps.gate.outputs.due == 'true'
-        run: rm -f public/data/subscriptions.enc public/data/history.json public/data/diagnostics.json
+      - name: Lås innehållet på webbplatsen
+        if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true'
+        run: npm run lock site
+        env:
+          SITE_KEYS: ${{ secrets.SITE_KEYS }}
 
       - name: Bygg webbplatsen
         if: steps.gate.outputs.due == 'true'
@@ -113,7 +123,7 @@ jobs:
 
       - name: Förbered publicering
         id: upload
-        if: steps.gate.outputs.due == 'true' && env.REPO_PRIVATE != 'true'
+        if: steps.gate.outputs.due == 'true' && steps.gate.outputs.ready == 'true' && env.REPO_PRIVATE != 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist

@@ -1,16 +1,32 @@
 # Hyresradar Stockholm
 
-Gratis bevakning av lediga hyresrätter i Stockholms län hos privata hyresvärdar som inte går på kötid: först till kvarn, lottning eller värdens eget val.
+Privat, gratis bevakning av lediga hyresrätter i Stockholms län hos privata hyresvärdar som inte går på kötid: först till kvarn, lottning eller värdens eget val.
 
 Sidan visar lägenheterna, när varje hyresvärd senast släppte något nytt och hur länge annonser brukar ligga ute. Allt körs på GitHub Actions och GitHub Pages, utan server.
 
 ## Kom igång
 
-1. **Gör repot publikt.** Settings, General, längst ner under Danger Zone, "Change visibility". Publika repon har fria Actions-minuter och kan använda GitHub Pages gratis. Schemat vilar så länge repot är privat.
-2. **Slå på GitHub Pages.** Settings, Pages, välj **GitHub Actions** under Source.
-3. **Starta första publiceringen.** Actions, "Uppdatera och publicera", "Run workflow".
+1. **Lägg in nycklarna** enligt Låst sida nedan. Utan dem sparas och publiceras ingenting.
+2. **Kör en gång.** Actions, "Uppdatera och publicera", "Run workflow". Då låses även de data som redan finns.
+3. **Gör repot publikt.** Settings, General, Danger Zone, "Change visibility". Det krävs för gratis GitHub Pages och fria Actions-minuter. Koden blir synlig, men innehållet på sidan är låst.
+4. **Slå på GitHub Pages.** Settings, Pages, välj **GitHub Actions** under Source.
+5. **Kör en gång till.** Sidan hamnar på `https://<användare>.github.io/<repo>/`.
 
-Sidan hamnar på `https://<användare>.github.io/<repo>/`. Därefter sköter den sig själv.
+## Låst sida
+
+Spara en hemlighet med namnet `SITE_KEYS` under Settings, Secrets and variables, Actions. Skriv en person per rad: namn, mellanslag och en egen nyckel.
+
+```
+André   <nyckel>
+Gäst    <annan nyckel>
+```
+
+- Nyckeln ska ha minst 16 tecken, bara a-z, A-Z, 0-9, `_` och `-`. Låt en lösenordshanterare slumpa fram minst 20 tecken, för den låsta filen kan laddas ner och angripas i lugn och ro.
+- **Personlig länk:** `https://<användare>.github.io/<repo>/#nyckel=<nyckel>`. Den som öppnar länken kommer in direkt och förblir inloggad på enheten. Skicka den privat, den fungerar som ett lösenord.
+- **Ta bort någon:** ta bort raden och kör workflowet. Behåll minst en gammal nyckel, annars börjar historiken om. Telegram-bevakningar ligger kvar tills botens nyckel byts, eftersom boten inte vet vem som är vem.
+- **Öppna för alla:** ändra `private` till `false` i `config/settings.json`.
+
+Annonserna krypteras med AES-256 och nyckeln förstärks med PBKDF2. Upplåsningen sker i webbläsaren. Grenen `data` är låst på samma sätt.
 
 ## Ändra hur ofta sidorna kontrolleras
 
@@ -30,9 +46,9 @@ GitHub startar ibland schemalagda körningar flera minuter för sent, så räkna
 
 Alla kanaler är gratis och valfria. Hemligheterna läggs in under Settings, Secrets and variables, Actions, "New repository secret". Lägg aldrig in dem i koden.
 
-### Telegram, för alla som besöker sidan
+### Telegram, för alla som kan låsa upp sidan
 
-Varje besökare väljer själv område, hyra, yta, rum, fördelning och hyresvärd under fliken Notiser.
+Varje person väljer själv område, hyra, yta, rum, fördelning och hyresvärd under fliken Notiser.
 
 1. Skriv `/newbot` till [@BotFather](https://t.me/BotFather) i Telegram. Välj ett namn och ett användarnamn som slutar på `bot`.
 2. Kopiera nyckeln du får och spara den som `TELEGRAM_BOT_TOKEN`.
@@ -50,7 +66,7 @@ Lägg bara till personer som själva har bett om det.
 
 ### RSS och Discord
 
-- **RSS:** `/data/feed.xml` på sidan, utan filter.
+- **RSS:** `/data/feed.xml` på sidan, utan filter. Finns bara när sidan är öppen för alla.
 - **Discord:** spara adressen till en webhook som `DISCORD_WEBHOOK_URL`.
 
 ## Köra lokalt
@@ -106,8 +122,8 @@ Annonser som söks via extern kö sorteras bort automatiskt.
 
 - `.github/workflows/scrape.yml` väcks var 15:e minut. `scripts/should-run.mjs` avgör om det är dags.
 - `src/scraper/run.ts` kör en hyresvärd i taget med paus emellan. Ett fel hos en värd stoppar inte de andra, och värdens tidigare annonser ligger kvar.
-- Data sparas på grenen `data`, som alltid har en enda commit. `main` hålls ren.
-- Slutar en värd fungera visas det på sidan. `diagnostics.json` på grenen `data` visar vad skraparen såg.
+- Data sparas på grenen `data`, låsta och alltid i en enda commit. `main` hålls ren.
+- Slutar en värd fungera visas det på sidan. Loggen under Actions visar vad skraparen såg.
 
 ## Vad som inte bevakas
 

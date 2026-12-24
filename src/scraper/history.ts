@@ -178,6 +178,7 @@ export function toPublicFile(history: History, landlords: Landlord[], settings: 
     trackingSince: history.trackingSince,
     settings,
     telegramBot,
+    telegramAccess: null,
     sources,
     listings: all.filter((l) => !l.removedAt).map(publish).sort((a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt)),
     recentlyRemoved: all

@@ -19,12 +19,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const settings = JSON.parse(readFileSync("config/settings.json", "utf8"));
   let lastRun = null;
   try {
-    lastRun = JSON.parse(readFileSync("public/data/listings.json", "utf8")).updatedAt;
+    lastRun = JSON.parse(readFileSync("public/data/meta.json", "utf8")).updatedAt;
   } catch {
     // Första körningen har ingen data.
   }
   const forced = process.env.GITHUB_EVENT_NAME !== "schedule";
-  const { due, reason } = isDue(settings, lastRun, new Date());
+  // En låst sida utan nycklar får aldrig sparas eller publiceras. Provkör i så fall bara.
+  const ready = !settings.private || Boolean(process.env.SITE_KEYS?.trim());
+  if (!ready) console.log("::warning::SITE_KEYS saknas, så inget sparas eller publiceras. Se README, Låst sida.");
+  let { due, reason } = isDue(settings, lastRun, new Date());
+  if (!ready && !forced) [due, reason] = [false, "SITE_KEYS saknas"];
   console.log(`${forced ? "Startad manuellt eller av en ändring" : reason}. ${forced || due ? "Kör." : "Hoppar över."}`);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${forced || due}\n`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `due=${forced || due}\nready=${ready}\n`);
 }

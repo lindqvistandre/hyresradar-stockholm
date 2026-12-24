@@ -18,7 +18,8 @@ export function Notify({ data, filters, onChange }: Props) {
   };
   const criteria = toCriteria(filters);
   const code = encode(criteria);
-  const tooLong = code.length > MAX_CODE;
+  const access = data.telegramAccess ?? "";
+  const tooLong = access.length + code.length > MAX_CODE;
   const matching = applyFilters(data.listings, { ...filters, onlyNew: false, onlySaved: false }, new Set()).length;
   const { dayIntervalMinutes: day, nightIntervalMinutes: night } = data.settings;
 
@@ -63,18 +64,18 @@ export function Notify({ data, filters, onChange }: Props) {
             {data.telegramBot ? (
               <>
                 <p>Gratis och snabbast. Tryck på knappen och sedan på Starta i Telegram. Bekräftelsen kommer vid nästa kontroll, oftast inom {day} minuter.</p>
-                <a className="primary" href={`https://t.me/${data.telegramBot}?start=${code}`} target="_blank" rel="noopener noreferrer">Bevaka i Telegram</a>
+                <a className="primary" href={`https://t.me/${data.telegramBot}?start=${access}${code}`} target="_blank" rel="noopener noreferrer">Bevaka i Telegram</a>
                 <p className="muted">Bara ditt chattnummer och dina val sparas, krypterat. Skriv /stopp till boten så raderas de.</p>
               </>
             ) : (
               <p>Telegram-notiser är inte påslagna än.</p>
             )}
           </li>
-          <li>
+          {!__LOCKED__ && <li>
             <h3>RSS</h3>
             <p>Alla nya lägenheter i din RSS-läsare, utan filter och utan att något sparas om dig.</p>
             <a className="quiet" href="./data/feed.xml">Öppna RSS-flödet</a>
-          </li>
+          </li>}
           <li>
             <h3>Mejl</h3>
             <p>Mejllistan sköts för hand av den som driver sidan. Skicka med din kod om du vill stå på den.</p>

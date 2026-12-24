@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { ALLOCATION_LABEL, decode, describe, matches } from "../shared/criteria.ts";
 import type { Listing } from "../shared/types.ts";
 import { summary } from "./feed.ts";
@@ -44,6 +44,9 @@ export async function call<T>(token: string, method: string, body: object = {}):
   }
 }
 
+/** Åtta tecken som bara den som låst upp sidan får se. */
+export const accessOf = (token: string) => createHmac("sha256", token).update("telegram-access").digest("base64url").replace(/[-_]/g, "x").slice(0, 8);
+
 // Grenen data kan läsas av alla, så prenumerationerna krypteras med en nyckel som härleds ur botens hemliga token.
 const keyOf = (token: string) => Buffer.from(hkdfSync("sha256", token, "hyresradar", "prenumerationer", 32));
 
@@ -62,7 +65,7 @@ export function decrypt(data: string, token: string): Subscriptions {
 }
 
 /** Tolkar meddelanden till boten, ändrar prenumerationerna och returnerar svaren. */
-export function applyUpdates(subs: Subscriptions, updates: Update[], listings: Listing[], siteUrl: string): Outgoing[] {
+export function applyUpdates(subs: Subscriptions, updates: Update[], listings: Listing[], siteUrl: string, access: string | null = null): Outgoing[] {
   const replies: Outgoing[] = [];
   for (const update of updates) {
     if (update.my_chat_member && ["kicked", "left"].includes(update.my_chat_member.new_chat_member.status)) {
@@ -78,7 +81,13 @@ export function applyUpdates(subs: Subscriptions, updates: Update[], listings: L
       const criteria = decode(code);
       return `${i + 1}. ${criteria ? describe(criteria) : "Fungerar inte längre, ta bort den och skapa en ny"}`;
     }).join("\n");
-    const [command, argument = ""] = message.text.trim().split(/\s+/, 2);
+    const [command, sent = ""] = message.text.trim().split(/\s+/, 2);
+    let argument = sent;
+    if (access && own.length === 0 && !(command === "/start" && sent.startsWith(access))) {
+      reply("Den här boten är privat. Be den som driver sidan om en länk.");
+      continue;
+    }
+    if (access && command === "/start") argument = sent.startsWith(access) ? sent.slice(access.length) : "";
 
     if (command === "/start" && argument) {
       const criteria = decode(argument);
