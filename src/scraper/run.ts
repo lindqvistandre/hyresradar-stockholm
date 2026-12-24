@@ -5,7 +5,7 @@ import type { AdapterContext, LandlordAdapter } from "../adapters/types.ts";
 import { LANDLORDS, type LandlordId } from "../shared/landlords.ts";
 import type { Settings } from "../shared/types.ts";
 import { buildFeed } from "./feed.ts";
-import { applyResult, emptyHistory, type History, prune, type ScrapeResult, toPublicFile } from "./history.ts";
+import { applyResult, emptyHistory, type History, HISTORY_VERSION, prune, type ScrapeResult, toPublicFile } from "./history.ts";
 
 const DATA = "public/data";
 const ATTEMPTS = 2;
@@ -82,7 +82,8 @@ async function attempt(browser: Browser, userAgent: string, adapter: LandlordAda
 
 const settings = (await readJson<Settings>("config/settings.json"))!;
 const now = new Date();
-const history = (await readJson<History>(`${DATA}/history.json`)) ?? emptyHistory(now);
+const stored = await readJson<History>(`${DATA}/history.json`);
+const history = stored?.version === HISTORY_VERSION ? stored : emptyHistory(now);
 const only = process.argv.slice(2);
 const ids = (Object.keys(LANDLORDS) as LandlordId[]).filter(
   (id) => !settings.disabledSources.includes(id) && (only.length === 0 || only.includes(id)),

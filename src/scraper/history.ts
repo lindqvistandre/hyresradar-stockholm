@@ -25,8 +25,11 @@ interface SourceMemory {
 
 type StoredListing = Omit<Listing, "isNew">;
 
+/** Höj för att börja om historiken, till exempel om id:n byter betydelse. */
+export const HISTORY_VERSION = 2;
+
 export interface History {
-  version: 1;
+  version: number;
   trackingSince: string;
   sources: Record<string, SourceMemory>;
   listings: Record<string, StoredListing>;
@@ -36,7 +39,7 @@ export interface History {
 export type ScrapeResult = { ok: true; listings: RawListing[] } | { ok: false; error: string };
 
 export const emptyHistory = (now: Date): History => ({
-  version: 1,
+  version: HISTORY_VERSION,
   trackingSince: now.toISOString(),
   sources: {},
   listings: {},
