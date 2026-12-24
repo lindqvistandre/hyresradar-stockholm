@@ -1,4 +1,5 @@
 name: Uppdatera och publicera
+# Startas för hand under Actions, eller genom en ändring på main.
 
 on:
   schedule:
