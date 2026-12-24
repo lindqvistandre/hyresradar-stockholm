@@ -1,9 +1,4 @@
-/** Kommuner i Stockholms län. */
-export const MUNICIPALITIES = [
-  "Botkyrka", "Danderyd", "Ekerö", "Haninge", "Huddinge", "Järfälla", "Lidingö", "Nacka", "Norrtälje",
-  "Nykvarn", "Nynäshamn", "Salem", "Sigtuna", "Sollentuna", "Solna", "Stockholm", "Sundbyberg", "Södertälje",
-  "Tyresö", "Täby", "Upplands-Bro", "Upplands Väsby", "Vallentuna", "Vaxholm", "Värmdö", "Österåker",
-];
+import { MUNICIPALITIES } from "../shared/municipalities.ts";
 
 /** Orter som hyresvärdar skriver i stället för kommunen. Lägg till fler vid behov. */
 const PLACES: Record<string, string> = {

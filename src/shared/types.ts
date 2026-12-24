@@ -60,6 +60,8 @@ export interface ListingsFile {
   updatedAt: string;
   trackingSince: string;
   settings: Settings;
+  /** Namnet på Telegram-boten, eller null om den inte är påslagen. */
+  telegramBot: string | null;
   sources: SourceStatus[];
   listings: Listing[];
   recentlyRemoved: Listing[];

@@ -1,6 +1,6 @@
 {
-  "dayIntervalMinutes": 30,
-  "nightIntervalMinutes": 120,
+  "dayIntervalMinutes": 15,
+  "nightIntervalMinutes": 60,
   "dayStartsAtHour": 6,
   "dayEndsAtHour": 23,
   "newForHours": 24,

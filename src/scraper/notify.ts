@@ -1,15 +1,26 @@
-import { readFile } from "node:fs/promises";
 import type { Listing } from "../shared/types.ts";
-import { ALLOCATION_TEXT, summary } from "./feed.ts";
+import { ALLOCATION_LABEL } from "../shared/criteria.ts";
+import type { BotOutbox } from "./telegram.ts";
+import { summary } from "./feed.ts";
+import { sendMails } from "./mail.ts";
+import { DATA, readJson, readText, SITE_URL } from "./site.ts";
+import { call, decrypt, notificationsFor, sendAll } from "./telegram.ts";
+
+const fresh = (await readJson<Listing[]>(".tmp/new.json")) ?? [];
+
+async function telegram(token: string) {
+  const outbox = await readJson<BotOutbox>(".tmp/bot.json");
+  if (!outbox) return;
+  if (outbox.nextOffset !== null) await call(token, "getUpdates", { offset: outbox.nextOffset, limit: 1, timeout: 0 });
+  const stored = await readText(`${DATA}/subscriptions.enc`);
+  const messages = [...(stored ? notificationsFor(decrypt(stored, token), fresh, SITE_URL) : []), ...outbox.replies];
+  const failed = await sendAll(token, messages);
+  console.log(`Telegram: ${messages.length - failed} skickade, ${failed} misslyckades.`);
+}
 
 const COLORS = { "först-till-kvarn": 0xe5674a, lottning: 0x5b9bd5, "värdens-val": 0x8fb573, okänd: 0x8a9a94 } as const;
 
-const webhook = process.env.DISCORD_WEBHOOK_URL;
-const listings = JSON.parse(await readFile(".tmp/new.json", "utf8").catch(() => "[]")) as Listing[];
-
-if (!webhook) {
-  console.log("DISCORD_WEBHOOK_URL saknas, hoppar över notiser.");
-} else {
+async function discord(webhook: string, listings: Listing[]) {
   // Discord tillåter tio kort per meddelande.
   for (let i = 0; i < listings.length; i += 10) {
     const batch = listings.slice(i, i + 10);
@@ -25,7 +36,7 @@ if (!webhook) {
           description: summary(listing),
           color: COLORS[listing.allocationType],
           fields: [
-            { name: "Fördelning", value: ALLOCATION_TEXT[listing.allocationType], inline: true },
+            { name: "Fördelning", value: ALLOCATION_LABEL[listing.allocationType], inline: true },
             { name: "Inflyttning", value: listing.availableFrom ?? "Se annonsen", inline: true },
             ...(listing.applyBy ? [{ name: "Anmäl senast", value: listing.applyBy, inline: true }] : []),
           ],
@@ -38,5 +49,19 @@ if (!webhook) {
     if (!response.ok) throw new Error(`Discord svarade ${response.status}`);
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  console.log(`Skickade ${listings.length} notiser.`);
+  console.log(`Discord: ${listings.length} lägenheter skickade.`);
+}
+
+const { TELEGRAM_BOT_TOKEN, MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS, DISCORD_WEBHOOK_URL } = process.env;
+// En kanal som krånglar får inte stoppa de andra.
+const jobs: [string, () => Promise<void>][] = [];
+if (TELEGRAM_BOT_TOKEN) jobs.push(["Telegram", () => telegram(TELEGRAM_BOT_TOKEN)]);
+if (MAIL_USER && MAIL_APP_PASSWORD) jobs.push(["Mejl", () => sendMails(MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS || MAIL_USER, fresh, SITE_URL)]);
+if (DISCORD_WEBHOOK_URL) jobs.push(["Discord", () => discord(DISCORD_WEBHOOK_URL, fresh)]);
+console.log(`${fresh.length} nya lägenheter. Kanaler: ${jobs.map(([name]) => name).join(", ") || "inga"}.`);
+for (const [name, job] of jobs) {
+  await job().catch((error: Error) => {
+    console.log(`${name} misslyckades: ${error.message}`);
+    process.exitCode = 1;
+  });
 }

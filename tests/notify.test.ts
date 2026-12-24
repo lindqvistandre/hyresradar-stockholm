@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mailFor, parseSubscribers } from "../src/scraper/mail.ts";
+import { applyUpdates, decrypt, encrypt, notificationsFor, type Subscriptions } from "../src/scraper/telegram.ts";
+import { type Criteria, decode, encode, matches, MAX_CODE, NO_CRITERIA } from "../src/shared/criteria.ts";
+import { ALL_LANDLORDS } from "../src/shared/landlords.ts";
+import { MUNICIPALITIES } from "../src/shared/municipalities.ts";
+import type { Listing } from "../src/shared/types.ts";
+
+const listing = (patch: Partial<Listing> = {}): Listing => ({
+  id: "a", sourceId: "wahlin", sourceName: "Wåhlin Fastigheter", allocationType: "lottning", title: "Lysviksgatan 89", area: "Farsta",
+  municipality: "Stockholm", rooms: 3, sqm: 72, rent: 8765, availableFrom: "2027-02-01", applyBy: "2027-01-05", features: [], note: null,
+  url: "https://x.se/1", firstSeenAt: "2027-01-01T00:00:00Z", lastSeenAt: "2027-01-01T00:00:00Z", removedAt: null, baseline: false, isNew: true, ...patch,
+});
+const full: Criteria = { text: "Hökarängen, Farsta", sources: ["wahlin", "stena"], municipalities: ["Stockholm", "Österåker"], allocation: ["lottning"], maxRent: 12500, minRooms: 2, minSqm: 45 };
+
+test("koden går fram och tillbaka och får plats i en Telegram-länk", () => {
+  for (const c of [NO_CRITERIA, full, { ...NO_CRITERIA, sources: ALL_LANDLORDS.map((l) => l.id), municipalities: MUNICIPALITIES, maxRent: 999_999, minSqm: 999 }]) {
+    const code = encode(c);
+    assert.match(code, /^[A-Za-z0-9_-]+$/);
+    assert.deepEqual(decode(code), { ...c, municipalities: MUNICIPALITIES.filter((m) => c.municipalities.includes(m)) });
+  }
+  assert.ok(encode(full).length <= MAX_CODE);
+  for (const bad of ["", "hej", "2-0-0-0-0-0--", "1-0-0-0-0-0-zz-", "1-0-0-0-0-0--%%%", `1-0-0-0-0-0--${"a".repeat(80)}`]) assert.equal(decode(bad), null, bad);
+});
+
+test("varje hyresvärd har en unik tvåteckenskod", () => {
+  assert.ok(ALL_LANDLORDS.every((l) => /^[a-z0-9]{2}$/.test(l.code)));
+  assert.equal(new Set(ALL_LANDLORDS.map((l) => l.code)).size, ALL_LANDLORDS.length);
+  assert.equal(new Set(ALL_LANDLORDS.map((l) => l.id)).size, ALL_LANDLORDS.length);
+});
+
+test("kraven filtrerar rätt", () => {
+  assert.ok(matches(listing(), full));
+  assert.ok(matches(listing(), { ...NO_CRITERIA, text: "nacka, farsta" }));
+  for (const patch of [{ rent: 12501 }, { sqm: 44 }, { rooms: 1 }, { sourceId: "mofab" }, { municipality: "Nacka" }, { allocationType: "värdens-val" as const }, { area: "Sätra" }])
+    assert.equal(matches(listing(patch), full), false, JSON.stringify(patch));
+  assert.ok(matches(listing({ rent: null, sqm: null, rooms: null }), full), "saknade uppgifter ska inte dölja lägenheten");
+});
+
+const SITE = "https://sida.se/";
+let next = 1;
+const say = (text: string, id = 7) => ({ update_id: next++, message: { chat: { id, type: "private" }, text } });
+
+test("boten sparar, visar och tar bort bevakningar", () => {
+  const subs: Subscriptions = {};
+  const talk = (...texts: string[]) => applyUpdates(subs, texts.map((t) => say(t)), [listing()], SITE).map((r) => r.text);
+  assert.match(talk(`/start ${encode(full)}`)[0]!, /Just nu finns 1 som matchar/);
+  assert.match(talk(`/start ${encode(full)}`)[0]!, /redan/);
+  assert.match(talk("/start trasig")[0]!, /gick inte att läsa/);
+  talk(`/start ${encode(NO_CRITERIA)}`);
+  assert.equal(subs["7"]!.length, 2);
+  assert.match(talk("/lista")[0]!, /1\. sökord Hökarängen, Farsta/);
+  talk("/bort 1");
+  assert.deepEqual(subs["7"], [encode(NO_CRITERIA)]);
+  talk("/stopp");
+  assert.deepEqual(subs, {});
+  subs["7"] = [encode(full)];
+  applyUpdates(subs, [{ update_id: 99, my_chat_member: { chat: { id: 7 }, new_chat_member: { status: "kicked" } } }], [], SITE);
+  assert.deepEqual(subs, {}, "den som blockerar boten raderas");
+});
+
+test("notiser: en per lägenhet, först till kvarn först, många slås ihop", () => {
+  const subs = { "7": [encode(NO_CRITERIA), encode(full)], "8": [encode({ ...NO_CRITERIA, maxRent: 5000 })] };
+  const first = listing({ id: "b", title: "Fisksätravägen 1", allocationType: "först-till-kvarn" });
+  const out = notificationsFor(subs, [listing(), first], SITE);
+  assert.equal(out.length, 2);
+  assert.match(out[0]!.text, /Fisksätravägen 1/);
+  const many = notificationsFor(subs, Array.from({ length: 20 }, (_, i) => listing({ id: String(i) })), SITE);
+  assert.equal(many.length, 9);
+  assert.match(many[8]!.text, /Och 12 till/);
+});
+
+test("prenumerationer krypteras med botens nyckel", () => {
+  const data = encrypt({ "123456789": ["x"] }, "token-a");
+  assert.equal(Buffer.from(data, "base64").toString("latin1").includes("123456789"), false);
+  assert.deepEqual(decrypt(data, "token-a"), { "123456789": ["x"] });
+  assert.throws(() => decrypt(data, "token-b"));
+});
+
+test("mejllistan", () => {
+  const { subscribers, invalidRows } = parseSubscribers(`a@x.se\n\nb@x.se ${encode({ ...NO_CRITERIA, maxRent: 5000 })}\ninte-en-adress\nc@x.se trasigkod`);
+  assert.equal(subscribers.length, 2);
+  assert.deepEqual(invalidRows, [4, 5]);
+  assert.match(mailFor(subscribers[0]!, [listing()], SITE)!.subject, /Lysviksgatan 89, Farsta/);
+  assert.equal(mailFor(subscribers[1]!, [listing()], SITE), null);
+});

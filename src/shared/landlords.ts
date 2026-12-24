@@ -1,7 +1,10 @@
+import extra from "../../config/extra-landlords.json" with { type: "json" };
 import type { AllocationType } from "./types.ts";
 
 export interface Landlord {
   id: string;
+  /** Två tecken, a-z och 0-9, unikt. Ingår i sparade bevakningar, så ändra det aldrig. */
+  code: string;
   name: string;
   allocationType: AllocationType;
   /** Sidan där lediga lägenheter visas. */
@@ -15,6 +18,7 @@ export interface Landlord {
 export const LANDLORDS = {
   wahlin: {
     id: "wahlin",
+    code: "wa",
     name: "Wåhlin Fastigheter",
     allocationType: "lottning",
     listingsUrl: "https://minasidor.wahlinfastigheter.se/ledigt/lagenhet",
@@ -24,6 +28,7 @@ export const LANDLORDS = {
   },
   stena: {
     id: "stena",
+    code: "st",
     name: "Stena Fastigheter",
     allocationType: "först-till-kvarn",
     listingsUrl: "https://minasidor.stenafastigheter.se/privat/ledigt-att-hyra?city=Stockholm&type=apartments&page=0",
@@ -33,6 +38,7 @@ export const LANDLORDS = {
   },
   heimstaden: {
     id: "heimstaden",
+    code: "he",
     name: "Heimstaden",
     allocationType: "värdens-val",
     listingsUrl: "https://heimstaden.com/se/sok-lagenhet/?text=Stockholm",
@@ -42,6 +48,7 @@ export const LANDLORDS = {
   },
   victoriahem: {
     id: "victoriahem",
+    code: "vi",
     name: "Victoriahem",
     allocationType: "värdens-val",
     listingsUrl: "https://minasidor.victoriahem.se/ledigt/lagenhet",
@@ -51,6 +58,7 @@ export const LANDLORDS = {
   },
   lundbergs: {
     id: "lundbergs",
+    code: "lu",
     name: "Lundbergs Fastigheter",
     allocationType: "värdens-val",
     listingsUrl: "https://www.lundbergsfastigheter.se/lediga-lagenheter?stad=sodertalje",
@@ -59,6 +67,7 @@ export const LANDLORDS = {
   },
   hasselbyhem: {
     id: "hasselbyhem",
+    code: "ha",
     name: "Hässelby Hem",
     allocationType: "värdens-val",
     listingsUrl: "https://bostad.hasselbyhem.se/ledigt/lagenhet",
@@ -68,6 +77,7 @@ export const LANDLORDS = {
   },
   rikshem: {
     id: "rikshem",
+    code: "ri",
     name: "Rikshem Direkt",
     allocationType: "lottning",
     listingsUrl: "https://minasidor.rikshem.se/ledigt/lagenhet",
@@ -77,6 +87,7 @@ export const LANDLORDS = {
   },
   mofab: {
     id: "mofab",
+    code: "mo",
     name: "Mofab",
     allocationType: "värdens-val",
     listingsUrl: "https://mofab.se/lediga-fastigheter/",
@@ -87,6 +98,17 @@ export const LANDLORDS = {
 } as const satisfies Record<string, Landlord>;
 
 export type LandlordId = keyof typeof LANDLORDS;
+
+/** Hyresvärd som läggs till i config/extra-landlords.json, utan kod. Se README. */
+export interface ExtraLandlord extends Landlord {
+  /** Används när annonsen inte anger ort. */
+  defaultMunicipality?: string;
+  /** Visa bara annonser som innehåller den här texten, till exempel "Bolotto". */
+  onlyWithText?: string;
+}
+
+export const EXTRA_LANDLORDS = extra as ExtraLandlord[];
+export const ALL_LANDLORDS: Landlord[] = [...Object.values(LANDLORDS), ...EXTRA_LANDLORDS];
 
 export interface ManualLandlord {
   name: string;

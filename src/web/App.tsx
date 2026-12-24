@@ -5,14 +5,15 @@ import { applyFilters, DEFAULT_FILTERS, type Filters } from "./filters.ts";
 import { FilterPanel } from "./FilterPanel.tsx";
 import { ListingRow } from "./ListingRow.tsx";
 import { ManualList, NameBoard, SourceDetails } from "./Landlords.tsx";
+import { Notify } from "./Notify.tsx";
 import { useStored } from "./useStored.ts";
 
-type View = "lagenheter" | "hyresvardar" | "borttagna" | "kolla-sjalv";
+type View = "lagenheter" | "notiser" | "hyresvardar" | "borttagna";
 const VIEWS: [View, string][] = [
   ["lagenheter", "Lägenheter"],
+  ["notiser", "Notiser"],
   ["hyresvardar", "Hyresvärdar"],
   ["borttagna", "Nyss borta"],
-  ["kolla-sjalv", "Kolla själv"],
 ];
 const viewFromHash = (): View => VIEWS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "lagenheter";
 
@@ -66,7 +67,7 @@ export function App() {
   };
   const toggleSaved = (id: string) => setSavedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const showSource = (source: string) => {
-    setFilters({ ...DEFAULT_FILTERS, source });
+    setFilters({ ...DEFAULT_FILTERS, sources: [source] });
     location.hash = "lagenheter";
     scrollTo({ top: 0 });
   };
@@ -158,6 +159,7 @@ export function App() {
           <>
             <div className="board-inline"><NameBoard sources={watched} now={now} onSelect={showSource} /></div>
             <SourceDetails data={data} now={now} onSelect={showSource} />
+            <ManualList />
           </>
         )}
 
@@ -175,7 +177,7 @@ export function App() {
           </section>
         )}
 
-        {view === "kolla-sjalv" && <ManualList />}
+        {data && view === "notiser" && <Notify data={data} filters={filters} onChange={setFilters} />}
       </main>
 
       <footer className="wrap">

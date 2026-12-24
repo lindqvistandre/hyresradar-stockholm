@@ -101,6 +101,27 @@ legend { padding: 0; color: var(--muted); font-size: 0.9rem; }
 .result-bar { display: flex; align-items: center; gap: 1rem; padding-block: 0.75rem; }
 .result-bar select { width: auto; margin-left: auto; }
 
+.choices { display: grid; gap: 0.5rem; padding-block: 0.25rem 0.5rem; }
+.choice { border: 1px solid var(--line); border-radius: 4px; background: var(--raised); }
+.choice summary { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.4rem 0.75rem; cursor: pointer; list-style: none; }
+.choice summary::-webkit-details-marker { display: none; }
+.choice summary::after { content: ""; width: 0.5rem; height: 0.5rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -0.25rem 0.25rem 0 0; }
+.choice[open] summary::after { transform: rotate(-135deg); margin-top: 0.25rem; }
+.chosen { margin-left: auto; text-align: right; }
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0 0.75rem; padding: 0 0.75rem 0.5rem; max-height: 17rem; overflow-y: auto; }
+.watch { display: inline-block; padding-block: 0.6rem; font-weight: 600; text-underline-offset: 3px; }
+
+/* Notiser */
+.notify form { max-width: 720px; }
+.field { display: grid; gap: 0.2rem; padding-bottom: 0.75rem; }
+.notify .summary { max-width: 720px; border-block: 1px solid var(--line); padding-block: 0.9rem 0.4rem; margin-block: 0.75rem; }
+.channels { display: grid; gap: 0 3rem; }
+.channels li { display: grid; gap: 0.6rem; justify-items: start; align-content: start; padding-block: 1.1rem; }
+.channels code { font-size: 1rem; overflow-wrap: anywhere; }
+.note-text { max-width: 68ch; padding-top: 1rem; }
+.manual { padding-top: 2.5rem; }
+.suggest { padding-top: 1.25rem; }
+
 /* Lägenheter */
 .listings { border-top: 1px solid var(--line); }
 .listing { display: grid; gap: 0.75rem; padding-block: 1.25rem; border-bottom: 1px solid var(--line); }
@@ -165,7 +186,9 @@ footer a { margin-right: 1.25rem; text-underline-offset: 3px; }
 @media (min-width: 760px) {
   .filter-toggle { display: none; }
   .filter-more { display: block; }
-  .fields { grid-template-columns: repeat(4, 1fr); }
+  .fields { grid-template-columns: repeat(3, 1fr); }
+  .choices { grid-template-columns: 1fr 1fr; align-items: start; }
+  .channels { grid-template-columns: repeat(3, 1fr); border-top: 0; }
   .sources { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 1000px) {

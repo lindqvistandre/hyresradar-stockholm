@@ -1,19 +1,16 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, type Browser } from "playwright";
 import { ADAPTERS } from "../adapters/index.ts";
 import type { AdapterContext, LandlordAdapter } from "../adapters/types.ts";
-import { LANDLORDS, type LandlordId } from "../shared/landlords.ts";
-import type { Settings } from "../shared/types.ts";
+import { ALL_LANDLORDS } from "../shared/landlords.ts";
+import type { ListingsFile, Settings } from "../shared/types.ts";
 import { buildFeed } from "./feed.ts";
 import { applyResult, emptyHistory, type History, HISTORY_VERSION, prune, type ScrapeResult, toPublicFile } from "./history.ts";
+import { DATA, readJson, REPO, SITE_URL } from "./site.ts";
 
-const DATA = "public/data";
 const ATTEMPTS = 2;
 /** Victoriahems första körning läser många detaljsidor. Senare körningar läser bara de nya. */
 const TIME_LIMIT = 480_000;
-const REPO = process.env.GITHUB_REPOSITORY ?? "lindqvistandre/hyresradar-stockholm";
-const [owner, repoName] = REPO.split("/");
-const SITE_URL = process.env.SITE_URL || `https://${owner}.github.io/${repoName}/`;
 
 /** Hjälp vid felsökning: vad varje adapter såg, och sidans text när något gick fel. */
 interface Diagnostics {
@@ -25,15 +22,6 @@ interface Diagnostics {
 const diagnostics: Record<string, Diagnostics> = {};
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function readJson<T>(path: string): Promise<T | null> {
-  try {
-    return JSON.parse(await readFile(path, "utf8")) as T;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-}
 
 async function attempt(browser: Browser, userAgent: string, adapter: LandlordAdapter, history: History): Promise<ScrapeResult> {
   const context = await browser.newContext({ locale: "sv-SE", timezoneId: "Europe/Stockholm", userAgent, viewport: { width: 1280, height: 1600 } });
@@ -85,9 +73,7 @@ const now = new Date();
 const stored = await readJson<History>(`${DATA}/history.json`);
 const history = stored?.version === HISTORY_VERSION ? stored : emptyHistory(now);
 const only = process.argv.slice(2);
-const ids = (Object.keys(LANDLORDS) as LandlordId[]).filter(
-  (id) => !settings.disabledSources.includes(id) && (only.length === 0 || only.includes(id)),
-);
+const landlords = ALL_LANDLORDS.filter(({ id }) => !settings.disabledSources.includes(id) && (only.length === 0 || only.includes(id)));
 
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
 // Berätta vilka vi är, så att en hyresvärd som har synpunkter kan höra av sig.
@@ -96,17 +82,18 @@ const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, li
 const fresh: string[] = [];
 let failures = 0;
 try {
-  for (const id of ids) {
-    console.log(LANDLORDS[id].name);
+  for (const landlord of landlords) {
+    const { id, name } = landlord;
+    console.log(name);
     diagnostics[id] = { log: [] };
     let result: ScrapeResult = { ok: false, error: "Inte körd" };
     for (let n = 1; n <= ATTEMPTS && !result.ok; n++) {
       if (n > 1) await sleep(5000);
-      result = await attempt(browser, userAgent, ADAPTERS[id], history);
+      result = await attempt(browser, userAgent, ADAPTERS.get(id)!, history);
     }
     if (result.ok) console.log(`  OK: ${result.listings.length} lägenheter`);
     else failures++;
-    fresh.push(...applyResult(history, LANDLORDS[id], result, now));
+    fresh.push(...applyResult(history, landlord, result, now));
     await sleep(1500 + Math.random() * 1500);
   }
 } finally {
@@ -114,7 +101,8 @@ try {
 }
 
 prune(history, now);
-const file = toPublicFile(history, Object.values(LANDLORDS), settings, now);
+const previousBot = (await readJson<ListingsFile>(`${DATA}/listings.json`))?.telegramBot ?? null;
+const file = toPublicFile(history, ALL_LANDLORDS, settings, now, process.env.TELEGRAM_BOT_TOKEN ? previousBot : null);
 await mkdir(DATA, { recursive: true });
 await mkdir(".tmp", { recursive: true });
 await writeFile(`${DATA}/history.json`, JSON.stringify(history));
@@ -123,4 +111,4 @@ await writeFile(`${DATA}/feed.xml`, buildFeed(file, SITE_URL));
 await writeFile(`${DATA}/diagnostics.json`, JSON.stringify(diagnostics, null, 1));
 await writeFile(".tmp/new.json", JSON.stringify(file.listings.filter((listing) => fresh.includes(listing.id))));
 
-console.log(`\nKlart: ${file.listings.length} lägenheter, ${fresh.length} nya, ${failures} av ${ids.length} värdar med fel.`);
+console.log(`\nKlart: ${file.listings.length} lägenheter, ${fresh.length} nya, ${failures} av ${landlords.length} värdar med fel.`);

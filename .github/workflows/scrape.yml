@@ -65,6 +65,15 @@ jobs:
       - name: Kontrollera hyresvärdarna
         if: steps.gate.outputs.due == 'true'
         run: npm run scrape
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+
+      - name: Läs meddelanden till Telegram-boten
+        if: steps.gate.outputs.due == 'true'
+        continue-on-error: true
+        run: npm run bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
 
       - name: Spara data
         if: steps.gate.outputs.due == 'true'
@@ -76,6 +85,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add history.json listings.json feed.xml diagnostics.json
+          if [ -f subscriptions.enc ]; then git add subscriptions.enc; fi
           git commit -q -m "Data $(date -u +%FT%RZ)"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
           rm -rf .git
@@ -87,7 +97,15 @@ jobs:
         continue-on-error: true
         run: npm run notify
         env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          MAIL_USER: ${{ secrets.MAIL_USER }}
+          MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
+          MAIL_SUBSCRIBERS: ${{ secrets.MAIL_SUBSCRIBERS }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      - name: Dölj interna filer på webbplatsen
+        if: steps.gate.outputs.due == 'true'
+        run: rm -f public/data/subscriptions.enc public/data/history.json public/data/diagnostics.json
 
       - name: Bygg webbplatsen
         if: steps.gate.outputs.due == 'true'

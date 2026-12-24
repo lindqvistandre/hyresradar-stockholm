@@ -1,3 +1,4 @@
+import { ALLOCATION_LABEL } from "../shared/criteria.ts";
 import type { Listing, ListingsFile } from "../shared/types.ts";
 
 const escape = (text: string) =>
@@ -12,13 +13,6 @@ export function summary(listing: Listing): string {
   return facts.join(", ");
 }
 
-export const ALLOCATION_TEXT = {
-  "först-till-kvarn": "Först till kvarn",
-  lottning: "Lottning",
-  "värdens-val": "Värden väljer",
-  okänd: "Okänd fördelning",
-} as const;
-
 /** RSS med annonser som dykt upp under bevakningen, nyast först. */
 export function buildFeed(file: ListingsFile, siteUrl: string): string {
   const items = file.listings
@@ -30,7 +24,7 @@ export function buildFeed(file: ListingsFile, siteUrl: string): string {
       <link>${escape(listing.url)}</link>
       <guid isPermaLink="false">${listing.id}-${listing.firstSeenAt}</guid>
       <pubDate>${new Date(listing.firstSeenAt).toUTCString()}</pubDate>
-      <description>${escape(`${listing.sourceName}. ${ALLOCATION_TEXT[listing.allocationType]}.`)}</description>
+      <description>${escape(`${listing.sourceName}. ${ALLOCATION_LABEL[listing.allocationType]}.`)}</description>
     </item>`,
     );
   return `<?xml version="1.0" encoding="UTF-8"?>

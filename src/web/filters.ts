@@ -1,26 +1,41 @@
+import { type Criteria, matches } from "../shared/criteria.ts";
 import type { AllocationType, Listing } from "../shared/types.ts";
 
 export type Sort = "nyast" | "hyra" | "rum" | "yta" | "kvmpris";
 
+/** Fälten som de ser ut i formuläret. Tal är text så att ett tomt fält går att skilja från noll. */
 export interface Filters {
   text: string;
-  source: string;
-  municipality: string;
+  sources: string[];
+  municipalities: string[];
   allocation: AllocationType[];
   maxRent: string;
   minRooms: string;
+  minSqm: string;
   onlyNew: boolean;
   onlySaved: boolean;
   sort: Sort;
 }
 
 export const DEFAULT_FILTERS: Filters = {
-  text: "", source: "", municipality: "", allocation: [], maxRent: "", minRooms: "", onlyNew: false, onlySaved: false, sort: "nyast",
+  text: "", sources: [], municipalities: [], allocation: [], maxRent: "", minRooms: "", minSqm: "", onlyNew: false, onlySaved: false, sort: "nyast",
 };
 
 export function activeCount(f: Filters): number {
-  return [f.source, f.municipality, f.allocation.length, f.maxRent, f.minRooms, f.onlyNew, f.onlySaved].filter(Boolean).length;
+  return [f.sources.length, f.municipalities.length, f.allocation.length, f.maxRent, f.minRooms, f.minSqm, f.onlyNew, f.onlySaved].filter(Boolean).length;
 }
+
+const whole = (text: string, max: number) => Math.min(max, Math.max(0, Math.round(Number(text) || 0))) || null;
+
+export const toCriteria = (f: Filters): Criteria => ({
+  text: f.text.trim(),
+  sources: f.sources,
+  municipalities: f.municipalities,
+  allocation: f.allocation,
+  maxRent: whole(f.maxRent, 999_999),
+  minRooms: whole(f.minRooms, 9),
+  minSqm: whole(f.minSqm, 999),
+});
 
 /** Saknade värden hamnar sist, oavsett riktning. */
 const compare = (a: number | null, b: number | null, direction: 1 | -1) =>
@@ -37,22 +52,8 @@ const SORTERS: Record<Sort, (a: Listing, b: Listing) => number> = {
 };
 
 export function applyFilters(listings: Listing[], f: Filters, saved: ReadonlySet<string>): Listing[] {
-  const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
-  const maxRent = Number(f.maxRent) || Infinity;
-  const minRooms = Number(f.minRooms) || 0;
+  const criteria = toCriteria(f);
   return listings
-    .filter((l) => {
-      const haystack = `${l.title} ${l.area} ${l.municipality ?? ""} ${l.sourceName}`.toLowerCase();
-      return (
-        words.every((word) => haystack.includes(word)) &&
-        (!f.source || l.sourceId === f.source) &&
-        (!f.municipality || l.municipality === f.municipality) &&
-        (f.allocation.length === 0 || f.allocation.includes(l.allocationType)) &&
-        (l.rent ?? 0) <= maxRent &&
-        (l.rooms ?? Infinity) >= minRooms &&
-        (!f.onlyNew || l.isNew) &&
-        (!f.onlySaved || saved.has(l.id))
-      );
-    })
+    .filter((l) => matches(l, criteria) && (!f.onlyNew || l.isNew) && (!f.onlySaved || saved.has(l.id)))
     .sort(SORTERS[f.sort]);
 }

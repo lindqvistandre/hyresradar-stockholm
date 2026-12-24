@@ -1,11 +1,4 @@
-import type { AllocationType } from "../shared/types.ts";
-
-export const ALLOCATION_LABEL: Record<AllocationType, string> = {
-  "först-till-kvarn": "Först till kvarn",
-  lottning: "Lottning",
-  "värdens-val": "Värden väljer",
-  okänd: "Okänd fördelning",
-};
+export { ALLOCATION_LABEL } from "../shared/criteria.ts";
 
 const TZ = "Europe/Stockholm";
 const HOUR = 3_600_000;

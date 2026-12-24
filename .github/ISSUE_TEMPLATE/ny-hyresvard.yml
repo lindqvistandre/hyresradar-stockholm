@@ -1,0 +1,33 @@
+name: Föreslå en hyresvärd
+description: Tipsa om en privat hyresvärd i Stockholms län som hyr ut utan kötid
+title: "Ny hyresvärd: "
+body:
+  - type: input
+    id: namn
+    attributes:
+      label: Hyresvärdens namn
+    validations:
+      required: true
+  - type: input
+    id: lista
+    attributes:
+      label: Adress till sidan med lediga lägenheter
+      placeholder: https://
+    validations:
+      required: true
+  - type: dropdown
+    id: fordelning
+    attributes:
+      label: Hur fördelas lägenheterna?
+      options:
+        - Först till kvarn
+        - Lottning
+        - Hyresvärden väljer
+        - Vet inte
+    validations:
+      required: true
+  - type: textarea
+    id: ovrigt
+    attributes:
+      label: Var står det att kötid inte avgör?
+      description: Klistra gärna in en länk till hyresvärdens regler.

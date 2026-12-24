@@ -1,9 +1,8 @@
 import { useState } from "react";
-import type { AllocationType, ListingsFile } from "../shared/types.ts";
+import type { ListingsFile } from "../shared/types.ts";
 import { activeCount, DEFAULT_FILTERS, type Filters, type Sort } from "./filters.ts";
-import { ALLOCATION_LABEL } from "./format.ts";
+import { CriteriaFields } from "./CriteriaFields.tsx";
 
-const ALLOCATIONS: AllocationType[] = ["först-till-kvarn", "lottning", "värdens-val"];
 const SORTS: [Sort, string][] = [
   ["nyast", "Nyast först"],
   ["hyra", "Lägst hyra"],
@@ -22,7 +21,6 @@ interface Props {
 export function FilterPanel({ data, filters, onChange, shown }: Props) {
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
-  const municipalities = [...new Set(data.listings.flatMap((l) => l.municipality ?? []))].sort((a, b) => a.localeCompare(b, "sv"));
   const active = activeCount(filters);
 
   return (
@@ -30,8 +28,8 @@ export function FilterPanel({ data, filters, onChange, shown }: Props) {
       <div className="filter-bar">
         <input
           type="search"
-          aria-label="Sök adress, område eller hyresvärd"
-          placeholder="Sök adress eller område"
+          aria-label="Sök adress eller område. Skilj flera åt med komma"
+          placeholder="Område, t.ex. Farsta, Nacka"
           value={filters.text}
           onChange={(e) => set({ text: e.target.value })}
         />
@@ -41,46 +39,7 @@ export function FilterPanel({ data, filters, onChange, shown }: Props) {
       </div>
 
       <div id="fler-filter" className={open ? "filter-more open" : "filter-more"}>
-        <fieldset>
-          <legend>Så fördelas lägenheten</legend>
-          {ALLOCATIONS.map((type) => (
-            <label key={type} className="check">
-              <input
-                type="checkbox"
-                checked={filters.allocation.includes(type)}
-                onChange={(e) => set({ allocation: e.target.checked ? [...filters.allocation, type] : filters.allocation.filter((x) => x !== type) })}
-              />
-              {ALLOCATION_LABEL[type]}
-            </label>
-          ))}
-        </fieldset>
-        <div className="fields">
-          <label>
-            Högsta hyra
-            <input type="number" inputMode="numeric" min="0" step="500" placeholder="Ingen gräns" value={filters.maxRent} onChange={(e) => set({ maxRent: e.target.value })} />
-          </label>
-          <label>
-            Minst antal rum
-            <select value={filters.minRooms} onChange={(e) => set({ minRooms: e.target.value })}>
-              <option value="">Alla</option>
-              {["2", "3", "4", "5"].map((n) => <option key={n} value={n}>{n} rum</option>)}
-            </select>
-          </label>
-          <label>
-            Kommun
-            <select value={filters.municipality} onChange={(e) => set({ municipality: e.target.value })}>
-              <option value="">Alla</option>
-              {municipalities.map((name) => <option key={name}>{name}</option>)}
-            </select>
-          </label>
-          <label>
-            Hyresvärd
-            <select value={filters.source} onChange={(e) => set({ source: e.target.value })}>
-              <option value="">Alla</option>
-              {data.sources.filter((s) => s.status !== "disabled").map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </label>
-        </div>
+        <CriteriaFields filters={filters} set={set} disabledSources={data.settings.disabledSources} />
         <div className="toggles">
           <label className="check">
             <input type="checkbox" checked={filters.onlyNew} onChange={(e) => set({ onlyNew: e.target.checked })} />
@@ -92,6 +51,8 @@ export function FilterPanel({ data, filters, onChange, shown }: Props) {
           </label>
         </div>
       </div>
+
+      <a className="watch" href="#notiser">Få notis när något nytt matchar</a>
 
       <div className="result-bar">
         <span role="status">{shown === data.listings.length ? `Visar alla ${shown}` : `Visar ${shown} av ${data.listings.length}`}</span>

@@ -141,7 +141,7 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-export function toPublicFile(history: History, landlords: Landlord[], settings: Settings, now: Date): ListingsFile {
+export function toPublicFile(history: History, landlords: Landlord[], settings: Settings, now: Date, telegramBot: string | null = null): ListingsFile {
   const disabled = new Set(settings.disabledSources);
   const publish = (listing: StoredListing): Listing => ({
     ...listing,
@@ -177,6 +177,7 @@ export function toPublicFile(history: History, landlords: Landlord[], settings: 
     updatedAt: now.toISOString(),
     trackingSince: history.trackingSince,
     settings,
+    telegramBot,
     sources,
     listings: all.filter((l) => !l.removedAt).map(publish).sort((a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt)),
     recentlyRemoved: all

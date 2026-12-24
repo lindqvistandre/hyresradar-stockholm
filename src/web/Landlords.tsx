@@ -1,4 +1,4 @@
-import { LANDLORDS, type LandlordId, MANUAL_LANDLORDS } from "../shared/landlords.ts";
+import { ALL_LANDLORDS, MANUAL_LANDLORDS } from "../shared/landlords.ts";
 import type { ListingsFile, SourceState, SourceStatus } from "../shared/types.ts";
 import { ago, ALLOCATION_LABEL, dayMonth, dayTime, number } from "./format.ts";
 
@@ -45,7 +45,7 @@ export function SourceDetails({ data, now, onSelect }: { data: ListingsFile; now
       </p>
       <ul className="sources">
         {data.sources.map((source) => {
-          const landlord = LANDLORDS[source.id as LandlordId];
+          const landlord = ALL_LANDLORDS.find((l) => l.id === source.id);
           if (!landlord) return null;
           return (
             <li key={source.id}>
@@ -95,7 +95,7 @@ export function SourceDetails({ data, now, onSelect }: { data: ListingsFile; now
 
 export function ManualList() {
   return (
-    <section>
+    <section className="manual">
       <h2>Fler vägar utan kötid</h2>
       <p className="intro">De här går inte att bevaka automatiskt, eller ligger utanför bevakningen av privata hyresvärdar. Titta in själv då och då.</p>
       <ul className="sources">
@@ -111,6 +111,10 @@ export function ManualList() {
           </li>
         ))}
       </ul>
+      <p className="suggest">
+        Saknas en hyresvärd?{" "}
+        <a href={`https://github.com/${__REPO__}/issues/new?template=ny-hyresvard.yml`} target="_blank" rel="noopener noreferrer">Föreslå en ny</a>
+      </p>
     </section>
   );
 }

@@ -28,8 +28,30 @@ GitHub startar ibland schemalagda körningar flera minuter för sent, så räkna
 
 ## Notiser
 
-- **RSS:** `/data/feed.xml` på sidan. Fungerar i alla RSS-läsare.
-- **Discord (valfritt):** skapa en webhook i en kanal. Lägg in adressen under Settings, Secrets and variables, Actions, "New repository secret", med namnet `DISCORD_WEBHOOK_URL`. Bara helt nya lägenheter skickas.
+Alla kanaler är gratis och valfria. Hemligheterna läggs in under Settings, Secrets and variables, Actions, "New repository secret". Lägg aldrig in dem i koden.
+
+### Telegram, för alla som besöker sidan
+
+Varje besökare väljer själv område, hyra, yta, rum, fördelning och hyresvärd under fliken Notiser.
+
+1. Skriv `/newbot` till [@BotFather](https://t.me/BotFather) i Telegram. Välj ett namn och ett användarnamn som slutar på `bot`.
+2. Kopiera nyckeln du får och spara den som `TELEGRAM_BOT_TOKEN`.
+3. Kör "Uppdatera och publicera" en gång. Knappen dyker upp på sidan av sig själv.
+
+Boten läser meddelanden vid varje kontroll, så svaren dröjer några minuter. Prenumerationerna ligger krypterade på grenen `data` med en nyckel som härleds ur botens nyckel. Byter du nyckel börjar listan om från noll. Kommandon: `/lista`, `/bort 1`, `/stopp`.
+
+### Mejl, för dig och dem du lägger till
+
+1. Använd gärna ett separat Gmail-konto. Slå på tvåstegsverifiering och skapa ett applösenord på https://myaccount.google.com/apppasswords.
+2. Spara `MAIL_USER` (Gmail-adressen) och `MAIL_APP_PASSWORD` (applösenordet).
+3. Spara `MAIL_SUBSCRIBERS` med en mottagare per rad: adress, mellanslag och koden från fliken Notiser. Utan kod skickas allt. Saknas `MAIL_SUBSCRIBERS` går alla mejl till `MAIL_USER`.
+
+Lägg bara till personer som själva har bett om det.
+
+### RSS och Discord
+
+- **RSS:** `/data/feed.xml` på sidan, utan filter.
+- **Discord:** spara adressen till en webhook som `DISCORD_WEBHOOK_URL`.
 
 ## Köra lokalt
 
@@ -46,10 +68,39 @@ npm test
 
 ## Lägga till en hyresvärd
 
-1. Kontrollera att värden inte går på kötid, och att villkor och `robots.txt` tillåter automatisk hämtning.
-2. Lägg till värden i `LANDLORDS` i `src/shared/landlords.ts`.
-3. Skapa `src/adapters/<id>.ts` med en `LandlordAdapter` och registrera den i `src/adapters/index.ts`. Använder värden adresser som `/ledigt/lagenhet` kan du utgå från `hasselbyhem.ts` eller `wahlin.ts`.
-4. Kasta ett fel om sidan inte känns igen. Returnera `[]` bara när listan säkert är tom.
+Kontrollera först att värden inte går på kötid, och att villkor och `robots.txt` tillåter automatisk hämtning. Besökare kan föreslå värdar via länken på fliken Hyresvärdar, och förslagen hamnar under Issues.
+
+### Utan kod
+
+Många hyresvärdar har samma portal. Ligger listan på en adress som slutar på `/ledigt/lagenhet` räcker det med en rad i `config/extra-landlords.json`:
+
+```json
+[
+  {
+    "id": "exempelvarden",
+    "code": "ex",
+    "name": "Exempelvärden",
+    "allocationType": "värdens-val",
+    "listingsUrl": "https://minasidor.exempel.se/ledigt/lagenhet",
+    "rulesUrl": "https://www.exempel.se/uthyrningspolicy",
+    "howItWorks": "Så här väljer de hyresgäst.",
+    "defaultMunicipality": "Stockholm",
+    "onlyWithText": "Bolotto"
+  }
+]
+```
+
+- `code` är två tecken, unikt, och får aldrig ändras eftersom det ingår i sparade bevakningar.
+- `allocationType` är `först-till-kvarn`, `lottning`, `värdens-val` eller `okänd`.
+- `defaultMunicipality` och `onlyWithText` är valfria.
+
+Annonser som söks via extern kö sorteras bort automatiskt.
+
+### Med kod, för andra sajter
+
+1. Lägg till värden i `LANDLORDS` i `src/shared/landlords.ts`.
+2. Skapa `src/adapters/<id>.ts` med en `LandlordAdapter` och registrera den i `src/adapters/index.ts`.
+3. Kasta ett fel om sidan inte känns igen. Returnera `[]` bara när listan säkert är tom.
 
 ## Så hänger det ihop
 
