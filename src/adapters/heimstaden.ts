@@ -45,7 +45,9 @@ export const heimstaden: LandlordAdapter = {
       cards = next;
     }
     if (cards.length === 0 && total !== 0) throw new Error(`Sidan anger ${total} lägenheter men inga kunde läsas`);
-    ctx.log(`${cards.length} av ${total} annonser lästa`);
-    return cards.map(parseHeimstadenCard).filter((listing) => listing.municipality);
+    // Sidan kan även innehålla annonser från andra län, så kommunen avgör.
+    const listings = cards.map(parseHeimstadenCard).filter((listing) => listing.municipality);
+    ctx.log(`${listings.length} annonser i länet, sidan anger ${total}`);
+    return listings;
   },
 };

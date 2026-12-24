@@ -2,15 +2,15 @@ import type { LandlordAdapter, RawListing } from "./types.ts";
 import { type Card, clean, extractCards, parseRent, parseRooms, parseSqm } from "../scraper/parse.ts";
 
 const BASE = "https://www.lundbergsfastigheter.se/lediga-lagenheter";
-const LISTING_LINK = /\/lediga-lagenheter\/[a-z-]+\/[0-9a-f-]{36}$/;
+const LISTING_LINK = /\/lediga-lagenheter\/[^/?]+\/[0-9a-f-]{36}/i;
 
 /** Städer i länet, som de skrivs i webbadressen. */
 const CITIES: Record<string, string> = { sodertalje: "Södertälje" };
 
 export function parseLundbergsCard(card: Card): RawListing {
   const text = card.lines.join("\n");
-  const [slug, id] = card.href.split("/").slice(-2);
-  const city = CITIES[slug ?? ""] ?? null;
+  const [slug, id] = new URL(card.href).pathname.split("/").filter(Boolean).slice(-2);
+  const city = CITIES[(slug ?? "").toLowerCase()] ?? null;
   return {
     externalId: id ?? card.href,
     title: clean(card.heading ?? ""),
@@ -46,6 +46,7 @@ export const lundbergs: LandlordAdapter = {
         await next.evaluate((button: HTMLElement) => button.click());
         await page.waitForTimeout(1500);
       }
+      if (cards.size === 0) ctx.log("DEBUG " + (await page.evaluate(() => [...document.querySelectorAll("main a[href]")].slice(0, 12).map((a) => (a as HTMLAnchorElement).href).join(" "))));
       if (total > 0 && cards.size === 0) throw new Error(`Sidan anger ${total} lägenheter men inga kunde läsas`);
       ctx.log(`${CITIES[slug]}: ${cards.size} av ${total} annonser lästa`);
       listings.push(...[...cards.values()].map(parseLundbergsCard).filter((listing) => listing.municipality));

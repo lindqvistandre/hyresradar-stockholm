@@ -14,8 +14,14 @@ export const rikshem: LandlordAdapter = {
     const listings = [];
     for (const city of CITIES) {
       const select = page.locator("select").filter({ has: page.locator("option", { hasText: city }) }).first();
-      await Promise.all([page.waitForLoadState("load"), select.selectOption({ label: city })]);
-      await page.waitForTimeout(3000);
+      ctx.log("DEBUG " + (await page.evaluate(() => [...document.querySelectorAll("select")].map((x) => x.outerHTML.replace(/\s+/g, " ").slice(0, 400)).join(" ## "))));
+      await select.selectOption({ label: city });
+      await page
+        .waitForFunction((name) => {
+          const row = document.querySelector('a[href*="detalj/id/"]')?.closest("tr");
+          return row?.textContent?.includes(name);
+        }, city, { timeout: 20_000 })
+        .catch(() => ctx.log(`Listan för ${city} dök inte upp`));
       const rows = await readTable(ctx);
       const wrong = rows.find((row) => !(row.cells["Område"] ?? "").startsWith(city));
       if (wrong) throw new Error(`Ortfiltret slog inte igenom (fick ${wrong.cells["Område"]})`);

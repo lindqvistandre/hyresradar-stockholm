@@ -9,7 +9,8 @@ import { applyResult, emptyHistory, type History, prune, type ScrapeResult, toPu
 
 const DATA = "public/data";
 const ATTEMPTS = 2;
-const TIME_LIMIT = 240_000;
+/** Victoriahems första körning läser många detaljsidor. Senare körningar läser bara de nya. */
+const TIME_LIMIT = 480_000;
 const REPO = process.env.GITHUB_REPOSITORY ?? "lindqvistandre/hyresradar-stockholm";
 const [owner, repoName] = REPO.split("/");
 const SITE_URL = process.env.SITE_URL || `https://${owner}.github.io/${repoName}/`;
