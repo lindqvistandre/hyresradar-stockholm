@@ -4,7 +4,7 @@ name: Uppdatera och publicera
 on:
   schedule:
     # Väcker jobbet var 15:e minut. Hur ofta sidorna kontrolleras styrs i config/settings.json.
-    - cron: "7,22,37,52 * * * *"
+    - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
