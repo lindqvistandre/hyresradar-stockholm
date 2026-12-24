@@ -41,6 +41,8 @@ async function attempt(browser: Browser, userAgent: string, adapter: LandlordAda
   await context.route("**/*", (route) =>
     ["image", "media", "font"].includes(route.request().resourceType()) ? route.abort() : route.continue(),
   );
+  // tsx lägger in anrop till __name i funktioner som skickas till webbläsaren.
+  await context.addInitScript("globalThis.__name = (fn) => fn;");
   const page = await context.newPage();
   let timer: NodeJS.Timeout | undefined;
   try {

@@ -28,6 +28,10 @@ export const heimstaden: LandlordAdapter = {
     const { page } = ctx;
     await page.goto(LANDLORDS.heimstaden.listingsUrl, { waitUntil: "domcontentloaded" });
     await page.getByText(/matchande lägenhet/i).first().waitFor({ state: "attached" });
+    // Räknaren står på 0 tills listan har hämtats.
+    await page
+      .waitForFunction(() => /[1-9]\d*\s*matchande lägenhet/i.test(document.body.textContent ?? ""), null, { timeout: 25_000 })
+      .catch(() => ctx.log("Räknaren stannade på 0"));
     const body = (await page.locator("body").textContent()) ?? "";
     const total = Number(body.match(/(\d+)\s*matchande lägenhet/i)?.[1] ?? Number.NaN);
 

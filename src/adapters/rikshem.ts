@@ -21,6 +21,7 @@ export const rikshem: LandlordAdapter = {
       if (wrong) throw new Error(`Ortfiltret slog inte igenom (fick ${wrong.cells["Område"]})`);
       const direct = rows.filter((row) => /rikshem[\s_-]*direkt/i.test(row.html));
       ctx.log(`${city}: ${rows.length} annonser, varav ${direct.length} Rikshem Direkt`);
+      ctx.log("DEBUG " + rows.slice(0, 40).map((r) => (r.html.match(/<img[^>]*>|<i [^>]*>|<span class[^>]*>/g) ?? []).join("")).filter((x, i, a) => a.indexOf(x) === i).join("\n").slice(0, 2500) + (await page.locator("body").innerHTML()).match(/.{300}Rikshem Direkt<.{50}/s)?.[0]);
       listings.push(...direct.map(parseTableRow));
     }
     return listings;

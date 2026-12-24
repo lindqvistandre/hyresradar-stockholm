@@ -23,6 +23,7 @@ export const victoriahem: LandlordAdapter = {
       })),
     );
     const wanted = options.filter((option) => PLACES.includes(option.label) && option.name && option.value);
+    ctx.log("DEBUG " + JSON.stringify(options.slice(0, 5)) + await page.evaluate(() => document.querySelector('input[type="checkbox"][id]')?.closest("form")?.outerHTML.replace(/\s+/g, " ").slice(0, 200) + " ... " + [...document.querySelectorAll("label")].find((l) => /Södertälje/.test(l.textContent ?? ""))?.parentElement?.parentElement?.outerHTML.replace(/\s+/g, " ").slice(0, 900)));
     if (wanted.length === 0) throw new Error("Ortfiltret kunde inte läsas");
 
     const listings = [];
