@@ -1,4 +1,4 @@
-// Avgör om det är dags att kontrollera hyresvärdarna. Workflowet väcks var 15:e minut,
+// Avgör om det är dags att kontrollera hyresvärdarna. Timern väcker workflowet var 15:e minut,
 // och config/settings.json bestämmer hur ofta det faktiskt görs något.
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -23,7 +23,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   } catch {
     // Första körningen har ingen data.
   }
-  const forced = process.env.GITHUB_EVENT_NAME !== "schedule";
+  const forced = process.env.GITHUB_EVENT_NAME !== "schedule" && process.env.AUTO !== "true";
   // En låst sida utan nycklar får aldrig sparas eller publiceras. Provkör i så fall bara.
   const ready = !settings.private || Boolean(process.env.SITE_KEYS?.trim());
   if (!ready) console.log("::warning::SITE_KEYS saknas, så inget sparas eller publiceras. Se README, Låst sida.");

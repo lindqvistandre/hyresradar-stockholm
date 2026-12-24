@@ -10,7 +10,8 @@ Sidan visar lägenheterna, när varje hyresvärd senast släppte något nytt och
 2. **Kör en gång.** Actions, "Uppdatera och publicera", "Run workflow". Då låses även de data som redan finns.
 3. **Gör repot publikt.** Settings, General, Danger Zone, "Change visibility". Det krävs för gratis GitHub Pages och fria Actions-minuter. Koden blir synlig, men innehållet på sidan är låst.
 4. **Slå på GitHub Pages.** Settings, Pages, välj **GitHub Actions** under Source.
-5. **Kör en gång till.** Hittar du inte knappen på mobilen, öppna `/actions/workflows/scrape.yml` i repot i webbläsaren, inloggad. Sidan hamnar på `https://<användare>.github.io/<repo>/`.
+5. **Sätt väntetiden.** Settings, Environments, **vanta**, kryssa i **Wait timer**, skriv 15 och spara. Den styr de automatiska kontrollerna. Saknas `vanta`, skapa den med "New environment".
+6. **Kör en gång till.** Hittar du inte knappen på mobilen, öppna `/actions/workflows/scrape.yml` i repot i webbläsaren, inloggad. Sidan hamnar på `https://<användare>.github.io/<repo>/`.
 
 ## Låst sida
 
@@ -41,7 +42,7 @@ Annonserna krypteras med AES-256 och nyckeln förstärks med PBKDF2. Upplåsning
 | `newForHours` | Hur länge en lägenhet räknas som ny. |
 | `disabledSources` | Hyresvärdar att stänga av, till exempel `["mofab"]`. |
 
-GitHub startar ibland schemalagda körningar flera minuter för sent, så räkna intervallen som ungefärliga.
+Räkna intervallen som ungefärliga. `timer.yml` väntar en kvart, startar en kontroll och sedan sig själv. Varje kontroll startar om timern om den har stannat. GitHubs vanliga schema finns kvar som reserv.
 
 ## Notiser
 
@@ -121,7 +122,7 @@ Annonser som söks via extern kö sorteras bort automatiskt.
 
 ## Så hänger det ihop
 
-- `.github/workflows/scrape.yml` väcks var 15:e minut. `scripts/should-run.mjs` avgör om det är dags.
+- `.github/workflows/timer.yml` väcker `scrape.yml` var 15:e minut. `scripts/should-run.mjs` avgör om det är dags.
 - `src/scraper/run.ts` kör en hyresvärd i taget med paus emellan. Ett fel hos en värd stoppar inte de andra, och värdens tidigare annonser ligger kvar.
 - Data sparas på grenen `data`, låsta och alltid i en enda commit. `main` hålls ren.
 - Slutar en värd fungera visas det på sidan. Loggen under Actions visar vad skraparen såg.

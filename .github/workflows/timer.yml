@@ -1,0 +1,37 @@
+name: Timer
+# GitHubs scheman startar inte tillförlitligt. Den här väntar i stället en kvart, startar en kontroll
+# och sedan sig själv. Väntan sköts av miljön "vanta" (Settings, Environments, Wait timer) och drar
+# inga minuter.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+# Bara en timer i taget.
+concurrency:
+  group: timer
+  cancel-in-progress: false
+
+jobs:
+  timer:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: vanta
+    steps:
+      - name: Starta nästa kontroll
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Utan väntetid skulle kedjan snurra utan uppehåll, så stanna i så fall.
+          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          waited=$(( ($(date +%s) - $(date -d "$started" +%s)) / 60 ))
+          echo "Väntade $waited minuter."
+          if [ "$waited" -lt 5 ]; then
+            echo "::warning::Miljön vanta saknar väntetid, så timern stannar. Sätt Wait timer till 15 under Settings, Environments, vanta."
+            exit 0
+          fi
+          gh workflow run scrape.yml --repo "$GITHUB_REPOSITORY" --ref main -f auto=true
+          gh workflow run timer.yml --repo "$GITHUB_REPOSITORY" --ref main

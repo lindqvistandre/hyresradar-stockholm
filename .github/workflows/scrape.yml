@@ -6,6 +6,11 @@ on:
     # Väcker jobbet var 15:e minut. Hur ofta sidorna kontrolleras styrs i config/settings.json.
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
+    inputs:
+      auto:
+        description: Startad av timern (följer intervallet i inställningarna)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
@@ -47,6 +52,7 @@ jobs:
         id: gate
         run: node scripts/should-run.mjs
         env:
+          AUTO: ${{ inputs.auto }}
           SITE_KEYS: ${{ secrets.SITE_KEYS }}
 
       - uses: actions/setup-node@v7
@@ -62,7 +68,7 @@ jobs:
           npx playwright install --with-deps --only-shell chromium
 
       - name: Tester
-        if: steps.gate.outputs.due == 'true' && github.event_name != 'schedule'
+        if: steps.gate.outputs.due == 'true' && github.event_name != 'schedule' && !inputs.auto
         run: npm test
 
       - name: Lås upp sparade data
@@ -128,6 +134,19 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+
+      - name: Se till att timern går
+        # Startar om timern om den har stannat. Körs även när något ovan gick fel.
+        if: always() && !github.event.repository.private
+        continue-on-error: true
+        run: |
+          for status in waiting queued pending in_progress; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/timer.yml/runs?status=$status&per_page=1" --jq .total_count)
+            if [ "$count" -gt 0 ]; then echo "Timern går ($status)."; exit 0; fi
+          done
+          gh workflow run timer.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Håll schemat vid liv
         # GitHub stänger av scheman i repon utan aktivitet på 60 dagar. Det här förnyar dem.
