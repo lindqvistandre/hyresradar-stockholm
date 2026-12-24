@@ -14,7 +14,7 @@ export interface Sealed {
 
 const ITERATIONS = 600_000;
 /** Filen kan laddas ner av vem som helst och provas i lugn och ro, så korta nycklar duger inte. */
-export const KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
+export const MIN_KEY = 16;
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -27,7 +27,7 @@ const toBytes = (text: string): Bytes => Uint8Array.from(atob(text), (c) => c.ch
 const random = (size: number): Bytes => crypto.getRandomValues(new Uint8Array(size));
 
 async function derive(key: string, salt: Bytes, iterations: number): Promise<CryptoKey> {
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), "PBKDF2", false, ["deriveKey"]);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(key.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 
@@ -67,16 +67,23 @@ export async function open<T>(sealed: Sealed, key: string): Promise<T | null> {
   return null;
 }
 
-/** En person per rad: namn, mellanslag och nyckel. Namnet är bara en minnesanteckning. */
-export function parseKeys(text: string): { keys: string[]; invalidRows: number[] } {
-  const keys: string[] = [];
-  const invalidRows: number[] = [];
+/**
+ * En person per rad: namn och nyckel, skilda med mellanslag, kolon eller likhetstecken.
+ * Namnet är bara en minnesanteckning. Problemen beskrivs utan att avslöja något om nyckeln.
+ */
+export function parseKeys(text: string): { keys: string[]; problems: string[] } {
+  const keys = new Set<string>();
+  const problems: string[] = [];
   text.split(/\r?\n/).forEach((line, i) => {
-    const parts = line.trim().split(/\s+/);
-    if (!parts[0]) return;
-    const key = parts.at(-1)!;
-    if (KEY_PATTERN.test(key) && parts.length <= 2) keys.push(key);
-    else invalidRows.push(i + 1);
+    const words = line.trim().split(/\s+/);
+    const last = words.at(-1)!;
+    if (!last) return;
+    // "Namn=nyckel" utan mellanslag går inte att skilja från en nyckel med likhetstecken, så båda tolkningarna gäller.
+    const joined = words.length === 1 ? last.match(/^[\p{L}\d]{1,30}[:=](.+)$/u)?.[1] : undefined;
+    const valid = [last, joined].filter((key): key is string => key !== undefined && key.length >= MIN_KEY);
+    if (joined !== undefined && joined.length < MIN_KEY) valid.length = 0;
+    if (valid.length === 0) problems.push(`Rad ${i + 1}: nyckeln är för kort. Den måste ha minst ${MIN_KEY} tecken och får inte innehålla mellanslag.`);
+    for (const key of valid) keys.add(key.normalize("NFC"));
   });
-  return { keys: [...new Set(keys)], invalidRows };
+  return { keys: [...keys], problems };
 }

@@ -12,7 +12,8 @@ export function keyFromLink(): string | null {
   try {
     return decodeURIComponent(match[1]!).trim();
   } catch {
-    return null;
+    // Nyckeln innehåller ett procenttecken som inte är kodat.
+    return match[1]!.trim();
   }
 }
 

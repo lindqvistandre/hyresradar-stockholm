@@ -16,7 +16,11 @@ test("varje nyckel öppnar, andra gör det inte", async () => {
 });
 
 test("nyckellistan", () => {
-  assert.deepEqual(parseKeys(`André ${A}\n\nGäst ${B}\n`), { keys: [A, B], invalidRows: [] });
+  assert.deepEqual(parseKeys(`André ${A}\n\nMin vän ${B}\r\n`), { keys: [A, B], problems: [] });
   assert.deepEqual(parseKeys(A).keys, [A]);
-  assert.deepEqual(parseKeys(`Kort abc123\nÅäö nyckel-med-å-som-är-lång\nFör många ${A}`).invalidRows, [1, 2, 3]);
+  for (const line of [`André: ${A}`, `André = ${A}`, `André=${A}`, `André:${A}`]) assert.ok(parseKeys(line).keys.includes(A), line);
+  assert.deepEqual(parseKeys("André h&mlig!Nyckel#2026%å").problems, []);
+  const short = parseKeys(`Kort abc123\nEttlångtnamn=abc123`);
+  assert.deepEqual([short.keys.length, short.problems.length], [0, 2]);
+  assert.equal(short.problems.join().includes("abc123"), false);
 });

@@ -9,9 +9,10 @@ import { DATA, readJson, readText } from "./site.ts";
 const STATE = ["history.json", "listings.json", "diagnostics.json", "feed.xml"];
 const SAVE = ".tmp/save";
 const isPrivate = (await readJson<Settings>("config/settings.json"))!.private;
-const { keys, invalidRows } = parseKeys(process.env.SITE_KEYS ?? "");
-if (invalidRows.length > 0) {
-  throw new Error(`SITE_KEYS: rad ${invalidRows.join(", ")} är fel. Skriv namn, mellanslag och en nyckel på minst 16 tecken med bara a-z, A-Z, 0-9, _ och -.`);
+const { keys, problems } = parseKeys(process.env.SITE_KEYS ?? "");
+if (problems.length > 0) {
+  for (const problem of problems) console.log(`::error title=SITE_KEYS::${problem}`);
+  process.exit(1);
 }
 
 const commands: Record<string, () => Promise<void>> = {
