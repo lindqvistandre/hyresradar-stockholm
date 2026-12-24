@@ -11,6 +11,10 @@ on:
         description: Startad av timern (följer intervallet i inställningarna)
         type: boolean
         default: false
+      test_mail:
+        description: Skicka ett testmejl till alla på mejllistan
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**"]
@@ -113,6 +117,7 @@ jobs:
         run: npm run notify
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TEST_MAIL: ${{ inputs.test_mail }}
           MAIL_USER: ${{ secrets.MAIL_USER }}
           MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
           MAIL_SUBSCRIBERS: ${{ secrets.MAIL_SUBSCRIBERS }}

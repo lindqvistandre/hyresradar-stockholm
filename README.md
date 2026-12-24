@@ -64,6 +64,8 @@ Boten läser meddelanden vid varje kontroll, så svaren dröjer några minuter. 
 2. Spara `MAIL_USER` (Gmail-adressen) och `MAIL_APP_PASSWORD` (applösenordet).
 3. Spara `MAIL_SUBSCRIBERS` med en mottagare per rad: adress, mellanslag och koden från fliken Notiser. Utan kod skickas allt. Saknas `MAIL_SUBSCRIBERS` går alla mejl till `MAIL_USER`.
 
+4. Prova: Actions, "Uppdatera och publicera", "Run workflow", kryssa i "Skicka ett testmejl".
+
 Lägg bara till personer som själva har bett om det.
 
 ### RSS och Discord

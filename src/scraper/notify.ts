@@ -56,7 +56,7 @@ const { TELEGRAM_BOT_TOKEN, MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS, DISC
 // En kanal som krånglar får inte stoppa de andra.
 const jobs: [string, () => Promise<void>][] = [];
 if (TELEGRAM_BOT_TOKEN) jobs.push(["Telegram", () => telegram(TELEGRAM_BOT_TOKEN)]);
-if (MAIL_USER && MAIL_APP_PASSWORD) jobs.push(["Mejl", () => sendMails(MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS || MAIL_USER, fresh, SITE_URL)]);
+if (MAIL_USER && MAIL_APP_PASSWORD) jobs.push(["Mejl", () => sendMails(MAIL_USER, MAIL_APP_PASSWORD, MAIL_SUBSCRIBERS || MAIL_USER, fresh, SITE_URL, process.env.TEST_MAIL === "true")]);
 if (DISCORD_WEBHOOK_URL) jobs.push(["Discord", () => discord(DISCORD_WEBHOOK_URL, fresh)]);
 console.log(`${fresh.length} nya lägenheter. Kanaler: ${jobs.map(([name]) => name).join(", ") || "inga"}.`);
 for (const [name, job] of jobs) {

@@ -34,20 +34,33 @@ export function mailFor(subscriber: MailSubscriber, fresh: Listing[], siteUrl: s
   };
 }
 
-export async function sendMails(user: string, password: string, list: string, fresh: Listing[], siteUrl: string): Promise<void> {
+export const testMailFor = (subscriber: MailSubscriber, siteUrl: string) => ({
+  to: subscriber.address,
+  subject: "Testmejl från Hyresradar Stockholm",
+  text: `Mejlnotiserna fungerar. Du får ett mejl när en ny lägenhet matchar.\n\nBevakar: ${describe(subscriber.criteria)}\nAlla lägenheter: ${siteUrl}\n`,
+});
+
+export async function sendMails(user: string, password: string, list: string, fresh: Listing[], siteUrl: string, test = false): Promise<void> {
   const { subscribers, invalidRows } = parseSubscribers(list);
   if (invalidRows.length > 0) console.log(`MAIL_SUBSCRIBERS: rad ${invalidRows.join(", ")} kunde inte läsas.`);
-  const mails = subscribers.flatMap((s) => mailFor(s, fresh, siteUrl) ?? []);
+  const mails = subscribers.flatMap((s) => {
+    const mail = mailFor(s, fresh, siteUrl);
+    return [...(test ? [testMailFor(s, siteUrl)] : []), ...(mail ? [mail] : [])];
+  });
   if (mails.length === 0) return console.log("Inga mejl att skicka.");
   const transport = nodemailer.createTransport({
     host: process.env.MAIL_HOST || "smtp.gmail.com",
-    port: 465,
+    port: Number(process.env.MAIL_PORT) || 465,
     secure: true,
     auth: { user, pass: password.replace(/\s/g, "") },
   });
   let failed = 0;
   // Loggen är öppen för alla, så skriv aldrig ut adresser.
-  for (const mail of mails) await transport.sendMail({ from: `Hyresradar Stockholm <${user}>`, ...mail }).catch(() => failed++);
+  for (const mail of mails) await transport.sendMail({ from: `Hyresradar Stockholm <${user}>`, ...mail }).catch((error: { code?: string; responseCode?: number }) => {
+    failed++;
+    if (error.code === "EAUTH") console.log("::error title=Mejl::Gmail godkände inte inloggningen. Kontrollera MAIL_USER och att MAIL_APP_PASSWORD är ett applösenord.");
+    else console.log(`::error title=Mejl::Utskicket misslyckades (${error.code ?? "okänt fel"} ${error.responseCode ?? ""}).`);
+  });
   transport.close();
   console.log(`Skickade ${mails.length - failed} mejl${failed ? `, ${failed} misslyckades` : ""}.`);
   if (failed) process.exitCode = 1;
