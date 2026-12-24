@@ -19,7 +19,7 @@ interface BoardProps {
 export function NameBoard({ sources, now, onSelect }: BoardProps) {
   return (
     <section className="board">
-      <h2>Senast nytt hos</h2>
+      <div className="board-head"><h2>Senast nytt hos</h2><span>Lediga nu</span></div>
       <ul>
         {sources.map((source) => (
           <li key={source.id}>

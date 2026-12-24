@@ -10,16 +10,18 @@ export const rikshem: LandlordAdapter = {
   async scrape(ctx) {
     const { page } = ctx;
     const listings = [];
-    await page.goto(LANDLORDS.rikshem.listingsUrl, { waitUntil: "domcontentloaded" });
-    ctx.log("DEBUG " + (await page.evaluate(() => [...document.querySelectorAll("li")].filter((li) => /^\s*Rikshem Direkt\s*$/.test(li.textContent ?? "")).map((li) => li.outerHTML).join(" ## ") + " ROWS " + [...document.querySelectorAll('table img')].map((x) => x.outerHTML).join(" "))).slice(0, 3000));
     for (const [city, code] of Object.entries(CITIES)) {
       await page.goto(`${LANDLORDS.rikshem.listingsUrl}?selectedarea=${code}`, { waitUntil: "domcontentloaded" });
       await assertListPage(ctx);
       const rows = await readTable(ctx);
       const wrong = rows.find((row) => !(row.cells["Område"] ?? "").startsWith(city));
       if (wrong) throw new Error(`Ortfiltret slog inte igenom (fick ${wrong.cells["Område"]})`);
-      ctx.log(`${city}: ${rows.length} annonser`);
-      listings.push(...rows.filter((row) => /direkt/i.test(row.html)).map(parseTableRow));
+      // Teckenförklaringen tar bara med Rikshem Direkt när en sådan annons finns i listan. Symbolen är en nyckel.
+      const inLegend = (await page.locator("li.randomsort").count()) > 0;
+      const direct = rows.filter((row) => /rikshem[\s_-]*direkt|nyckel|randomsort/i.test(row.html));
+      if (inLegend && direct.length === 0) throw new Error("Rikshem Direkt finns i listan men annonserna kunde inte pekas ut");
+      ctx.log(`${city}: ${rows.length} annonser, varav ${direct.length} Rikshem Direkt`);
+      listings.push(...direct.map(parseTableRow));
     }
     return listings;
   },

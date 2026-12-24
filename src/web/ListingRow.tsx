@@ -35,7 +35,7 @@ export function ListingRow({ listing: l, now, saved = false, onSave }: Props) {
         {l.removedAt ? (
           <li>Försvann {dayMonth(l.removedAt)}</li>
         ) : l.baseline ? (
-          <li title="Annonsen fanns redan när bevakningen av hyresvärden började">Ute sedan före {dayMonth(l.firstSeenAt)}</li>
+          <li title="Annonsen fanns redan när bevakningen av hyresvärden började">Fanns redan {dayMonth(l.firstSeenAt)}</li>
         ) : (
           <li title={dayTime(l.firstSeenAt)}>Upptäckt {ago(l.firstSeenAt, now)}</li>
         )}
