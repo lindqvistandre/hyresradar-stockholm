@@ -17,6 +17,8 @@ export interface Listing {
   /** Sista anmälningsdag, om hyresvärden anger den. */
   applyBy: string | null;
   features: string[];
+  /** Något den sökande bör känna till om just den här annonsen. */
+  note: string | null;
   url: string;
   firstSeenAt: string;
   lastSeenAt: string;

@@ -91,7 +91,7 @@ export function applyResult(history: History, landlord: Landlord, result: Scrape
 
   const fresh: string[] = [];
   const seen = new Set<string>();
-  for (const { externalId, allocationType, applyBy, features, ...rest } of result.listings) {
+  for (const { externalId, allocationType, applyBy, features, note, ...rest } of result.listings) {
     const id = listingId(landlord.id, externalId);
     if (seen.has(id)) continue;
     seen.add(id);
@@ -106,6 +106,7 @@ export function applyResult(history: History, landlord: Landlord, result: Scrape
       allocationType: allocationType ?? landlord.allocationType,
       applyBy: applyBy ?? null,
       features: features ?? [],
+      note: note ?? null,
       firstSeenAt: continues ? previous.firstSeenAt : at,
       lastSeenAt: at,
       removedAt: null,

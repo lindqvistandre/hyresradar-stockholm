@@ -24,7 +24,7 @@ Den ursprungliga prompten var tydlig om struktur och leverans. När hyresvärdar
 >
 > **Regler för data**
 > 1. Kontrollera varje hyresvärds sajt, villkor och `robots.txt` innan du skriver en adapter. Hämta inte där det är förbjudet, länka i stället.
-> 2. Avgör per annons om den är köfri. Är det oklart, visa den inte.
+> 2. Avgör per annons om den är köfri. Säger källorna emot varandra, skriv ut det vid annonsen.
 > 3. Ett fel är inte samma sak som noll lägenheter. En adapter som inte känner igen sidan ska kasta ett fel.
 > 4. Påstå aldrig mer än du vet. Tider räknas från när annonsen först syntes, och annonser från första körningen märks som äldre.
 > 5. Presentera dig ärligt i user-agent, hämta en värd i taget och läs varje detaljsida högst en gång.

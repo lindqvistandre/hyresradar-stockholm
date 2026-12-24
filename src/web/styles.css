@@ -117,6 +117,7 @@ legend { padding: 0; color: var(--muted); font-size: 0.9rem; }
 .badge.new { background: var(--action); border-color: var(--action); color: var(--on-action); }
 .feature { font-size: 0.9rem; color: var(--muted); }
 .when { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: 0.95rem; }
+.note { grid-column: 1 / -1; max-width: 68ch; font-size: 0.95rem; color: var(--warn); }
 .deadline { color: var(--text); font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 

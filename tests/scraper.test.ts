@@ -31,6 +31,8 @@ test("hittar kommunen", () => {
   assert.deepEqual(splitPlace("Haninge - Brandbergen"), { area: "Brandbergen", municipality: "Haninge" });
   assert.deepEqual(splitPlace("Stockholm - Bro Mälarstad"), { area: "Bro Mälarstad", municipality: "Upplands-Bro" });
   assert.deepEqual(splitPlace("Stockholm - Vällingby"), { area: "Vällingby", municipality: "Stockholm" });
+  assert.equal(splitPlace("Gävle - Sätra").municipality, null);
+  assert.deepEqual(splitPlace("Spånga - Rinkeby"), { area: "Rinkeby", municipality: "Stockholm" });
   assert.equal(splitPlace("Norrköping - Hageby").municipality, null);
 });
 

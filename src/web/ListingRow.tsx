@@ -43,6 +43,8 @@ export function ListingRow({ listing: l, now, saved = false, onSave }: Props) {
         {l.availableFrom && <li>Inflyttning {moveIn(l.availableFrom)}</li>}
       </ul>
 
+      {l.note && !l.removedAt && <p className="note">{l.note}</p>}
+
       {!l.removedAt && (
         <div className="actions">
           <a className="primary" href={l.url} target="_blank" rel="noopener noreferrer">Öppna annonsen<span className="sr"> för {l.title}</span></a>

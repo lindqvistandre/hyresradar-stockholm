@@ -36,18 +36,21 @@ export const lundbergs: LandlordAdapter = {
       await counter.waitFor();
       await page.waitForTimeout(1500);
       const total = Number((await counter.innerText()).match(/\d+/)?.[0]);
+      // Kakrutan ligger över sidnumren. Neka allt som inte är nödvändigt.
+      await page.getByRole("button", { name: /^(Avvisa|Deny)$/ }).click({ timeout: 5000 }).catch(() => undefined);
       const cards = new Map<string, Card>();
       for (let pageNo = 1; pageNo <= 10; pageNo++) {
         for (const card of await extractCards(page, LISTING_LINK)) cards.set(card.href, card);
         if (cards.size >= total) break;
         const next = page.getByRole("navigation", { name: "Paginering" }).getByRole("button", { name: String(pageNo + 1), exact: true });
         if ((await next.count()) === 0) break;
-        // Kakrutan kan ligga ovanpå, så klicka direkt på elementet.
-        await next.evaluate((button: HTMLElement) => button.click());
-        await page.waitForTimeout(1500);
+        const firstLink = await page.locator('a[href*="/lediga-lagenheter/"] h3').first().innerText();
+        await next.click();
+        await page
+          .waitForFunction((old) => document.querySelector('a[href*="/lediga-lagenheter/"] h3')?.textContent !== old, firstLink, { timeout: 8000 })
+          .catch(() => ctx.log(`Sida ${pageNo + 1} laddades inte`));
       }
-      if (cards.size === 0) ctx.log("DEBUG " + (await page.evaluate(() => [...document.querySelectorAll("main a[href]")].slice(0, 12).map((a) => (a as HTMLAnchorElement).href).join(" "))));
-      if (total > 0 && cards.size === 0) throw new Error(`Sidan anger ${total} lägenheter men inga kunde läsas`);
+      if (cards.size < total) throw new Error(`Läste bara ${cards.size} av ${total} lägenheter`);
       ctx.log(`${CITIES[slug]}: ${cards.size} av ${total} annonser lästa`);
       listings.push(...[...cards.values()].map(parseLundbergsCard).filter((listing) => listing.municipality));
     }

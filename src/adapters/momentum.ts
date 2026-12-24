@@ -78,11 +78,13 @@ export function statedCount(text: string): number | null {
 
 export async function loadAllCards(ctx: AdapterContext, maxPages: number): Promise<Card[]> {
   const cards = new Map<string, Card>();
+  let stated: number | null = null;
   for (let pageNo = 0; pageNo < maxPages; pageNo++) {
     const text = await assertListPage(ctx);
     const before = cards.size;
     for (const card of await extractCards(ctx.page, DETAIL_LINK)) cards.set(card.href, card);
     const total = statedCount(text);
+    stated = total;
     if (total === null && cards.size === 0) throw new Error("Hittar varken annonser eller antal träffar på sidan");
     if (total !== null && total > 0 && cards.size === 0) throw new Error(`Sidan anger ${total} träffar men inga annonser kunde läsas`);
     if (total === null || cards.size >= total || cards.size === before) break;
@@ -90,6 +92,7 @@ export async function loadAllCards(ctx: AdapterContext, maxPages: number): Promi
     if (!more) break;
     await ctx.page.goto(new URL(more, ctx.page.url()).href, { waitUntil: "domcontentloaded" });
   }
+  if (stated !== null && cards.size < stated) throw new Error(`Läste bara ${cards.size} av ${stated} annonser`);
   return [...cards.values()];
 }
 

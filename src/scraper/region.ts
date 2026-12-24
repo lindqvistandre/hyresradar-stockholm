@@ -47,5 +47,8 @@ export function municipalityOf(...places: (string | null | undefined)[]): string
 export function splitPlace(text: string): { area: string; municipality: string | null } {
   const parts = text.split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean);
   const area = parts.at(-1) ?? text.trim();
-  return { area, municipality: municipalityOf(area, parts[0]) };
+  const first = municipalityOf(parts[0]);
+  // "Gävle - Sätra" ligger inte i länet, även om Sätra också finns i Stockholm.
+  if (!first) return { area, municipality: null };
+  return { area, municipality: municipalityOf(area) ?? first };
 }

@@ -10,6 +10,7 @@ export interface RawListing
   allocationType?: AllocationType;
   applyBy?: string | null;
   features?: string[];
+  note?: string | null;
 }
 
 /** Uppgifter från en annons detaljsida. Sparas så att sidan bara hämtas en gång. */

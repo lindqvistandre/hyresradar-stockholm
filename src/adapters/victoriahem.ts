@@ -9,6 +9,10 @@ const PLACES = [
   "Södertälje", "Tensta", "Visättra", "Vårby",
 ];
 
+/** Bolagets policy säger att Stockholm förmedlas via kö, men annonserna där har egen anmälan. */
+const OUTSIDE_STOCKHOLM_POLICY = ["Södertälje", "Nynäshamn"];
+const NOTE = "Victoriahem skriver att lägenheter i Stockholm normalt går via Bostadsförmedlingen. Den här har egen intresseanmälan, men kontrollera vad som gäller.";
+
 export const victoriahem: LandlordAdapter = {
   id: "victoriahem",
   async scrape(ctx) {
@@ -41,7 +45,7 @@ export const victoriahem: LandlordAdapter = {
       if (!listing.municipality) continue;
       const detail = await readDetail(ctx, listing.url, listing.externalId);
       if (detail.external) queued++;
-      else listings.push({ ...listing, applyBy: detail.applyBy });
+      else listings.push({ ...listing, applyBy: detail.applyBy, note: OUTSIDE_STOCKHOLM_POLICY.includes(listing.municipality) ? null : NOTE });
     }
     ctx.log(`${listings.length} söks direkt, ${queued} går via extern kö och hoppas över`);
     return listings;

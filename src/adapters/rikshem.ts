@@ -14,7 +14,7 @@ export const rikshem: LandlordAdapter = {
     const listings = [];
     for (const city of CITIES) {
       const select = page.locator("select").filter({ has: page.locator("option", { hasText: city }) }).first();
-      ctx.log("DEBUG " + (await page.evaluate(() => [...document.querySelectorAll("select")].map((x) => x.outerHTML.replace(/\s+/g, " ").slice(0, 400)).join(" ## "))));
+      ctx.log("DEBUG " + (await page.evaluate(() => `${(window as any).OnChange} ## ${(window as any).OnChangeMarketArea} ## ${[...document.querySelectorAll("option")].filter((o) => /dert/.test(o.textContent!)).map((o) => o.outerHTML)}`)));
       await select.selectOption({ label: city });
       await page
         .waitForFunction((name) => {
