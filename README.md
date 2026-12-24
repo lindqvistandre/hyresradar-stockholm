@@ -10,7 +10,7 @@ Sidan visar lägenheterna, när varje hyresvärd senast släppte något nytt och
 2. **Kör en gång.** Actions, "Uppdatera och publicera", "Run workflow". Då låses även de data som redan finns.
 3. **Gör repot publikt.** Settings, General, Danger Zone, "Change visibility". Det krävs för gratis GitHub Pages och fria Actions-minuter. Koden blir synlig, men innehållet på sidan är låst.
 4. **Slå på GitHub Pages.** Settings, Pages, välj **GitHub Actions** under Source.
-5. **Kör en gång till.** Sidan hamnar på `https://<användare>.github.io/<repo>/`.
+5. **Kör en gång till.** Hittar du inte knappen på mobilen, öppna `/actions/workflows/scrape.yml` i repot i webbläsaren, inloggad. Sidan hamnar på `https://<användare>.github.io/<repo>/`.
 
 ## Låst sida
 
