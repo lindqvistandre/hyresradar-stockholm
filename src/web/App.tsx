@@ -4,6 +4,7 @@ import { ago, hoursSince, time } from "./format.ts";
 import { applyFilters, DEFAULT_FILTERS, type Filters } from "./filters.ts";
 import { keyFromLink, loadListings, rememberedKey, rememberKey } from "./data.ts";
 import { FilterPanel } from "./FilterPanel.tsx";
+import { Invite } from "./Invite.tsx";
 import { ListingRow } from "./ListingRow.tsx";
 import { ManualList, NameBoard, SourceDetails } from "./Landlords.tsx";
 import { Notify } from "./Notify.tsx";
@@ -128,7 +129,7 @@ export function App() {
             <a className="brand" href="#lagenheter">Hyresradar Stockholm</a>
             <div className="top-actions">
               <button type="button" className="quiet" onClick={toggleTheme}>{theme === "dark" ? "Ljust tema" : "Mörkt tema"}</button>
-              {__LOCKED__ && <button type="button" className="quiet" onClick={logOut}>Logga ut</button>}
+              {__LOCKED__ && key && <Invite link={key} />}
             </div>
           </div>
           {data && (
@@ -228,6 +229,7 @@ export function App() {
         <p>
           Du söker alltid direkt hos hyresvärden. Betala aldrig för ett hyreskontrakt, det är olagligt att ta betalt för det.
         </p>
+        {__LOCKED__ && <p>Alla som får inbjudningslänken kan öppna sidan. <button type="button" className="link" onClick={logOut}>Logga ut från den här enheten</button></p>}
         <p>
           {!__LOCKED__ && <a href="./data/feed.xml">RSS med nya lägenheter</a>} <a href={`https://github.com/${__REPO__}`}>Källkod och inställningar</a>
         </p>

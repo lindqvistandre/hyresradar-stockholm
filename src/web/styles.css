@@ -112,7 +112,8 @@ legend { padding: 0; color: var(--muted); font-size: 0.9rem; }
 .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0 0.75rem; padding: 0 0.75rem 0.5rem; max-height: 17rem; overflow-y: auto; }
 .watch { display: inline-block; padding-block: 0.6rem; font-weight: 600; text-underline-offset: 3px; }
 
-.top-actions { display: flex; gap: 0.5rem; }
+.top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.invite-manual { flex-basis: 100%; }
 .unlock { display: grid; gap: 1rem; align-content: center; min-height: 85vh; max-width: 26rem; }
 .unlock h1 { font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; }
 .unlock form { display: grid; gap: 0.25rem; justify-items: start; }

@@ -22,7 +22,8 @@ Gäst    <annan nyckel>
 ```
 
 - Nyckeln ska ha minst 16 tecken och inga mellanslag. Bokstäver a–z och siffror fungerar bäst i länken. Låt en lösenordshanterare slumpa fram minst 20 tecken, för den låsta filen kan laddas ner och angripas i lugn och ro.
-- **Personlig länk:** `https://<användare>.github.io/<repo>/#nyckel=<nyckel>`. Den som öppnar länken kommer in direkt och förblir inloggad på enheten. Skicka den privat, den fungerar som ett lösenord.
+- **En gemensam länk räcker:** alla kan använda samma nyckel. Knappen "Bjud in" på sidan delar länken. Byter du nyckeln slutar länken gälla för alla som använde den.
+- **Länken:** `https://<användare>.github.io/<repo>/#nyckel=<nyckel>`. Den som öppnar länken kommer in direkt och förblir inloggad på enheten. Skicka den privat, den fungerar som ett lösenord.
 - **Ta bort någon:** ta bort raden och kör workflowet. Behåll minst en gammal nyckel, annars börjar historiken om. Telegram-bevakningar ligger kvar tills botens nyckel byts, eftersom boten inte vet vem som är vem.
 - **Öppna för alla:** ändra `private` till `false` i `config/settings.json`.
 

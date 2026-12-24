@@ -17,6 +17,9 @@ export function keyFromLink(): string | null {
   }
 }
 
+/** Länken som släpper in den som öppnar den. */
+export const inviteLink = (key: string) => `${location.origin}${location.pathname}#nyckel=${encodeURIComponent(key)}`;
+
 export function rememberedKey(): string | null {
   try {
     return localStorage.getItem(STORE);
