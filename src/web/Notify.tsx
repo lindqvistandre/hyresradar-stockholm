@@ -27,7 +27,7 @@ export function Notify({ data, filters, onChange }: Props) {
       <form onSubmit={(event) => event.preventDefault()}>
         <label className="field">
           Område eller gata
-          <input type="text" placeholder="Farsta, Hökarängen, Nacka" value={filters.text} onChange={(e) => set({ text: e.target.value })} />
+          <input type="text" placeholder="Hornstull, Farsta, Nacka" value={filters.text} onChange={(e) => set({ text: e.target.value })} />
           <span className="muted">Skilj flera åt med komma.</span>
         </label>
         <CriteriaFields filters={filters} set={set} disabledSources={data.settings.disabledSources} />
@@ -37,7 +37,7 @@ export function Notify({ data, filters, onChange }: Props) {
         <p><strong>Du bevakar:</strong> {describe(criteria)}</p>
         <p className="muted">{matching} av {data.listings.length} lägenheter matchar just nu.</p>
         {matching === 0 && criteria.text && criteria.municipalities.length > 0 && (
-          <p>Både området och kommunen måste stämma. Vill du bevaka både Farsta och Nacka, skriv "Farsta, Nacka" som område och låt kommun stå på Alla.</p>
+          <p>Både sökordet och den valda platsen måste stämma. Vill du bevaka både Farsta och Nacka, skriv "Farsta, Nacka" som område och välj ingen plats i listorna.</p>
         )}
         <button type="button" className="link" onClick={() => onChange({ ...DEFAULT_FILTERS, sort: filters.sort })}>Rensa val</button>
       </div>

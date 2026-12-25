@@ -95,6 +95,26 @@ export const LANDLORDS = {
     howItWorks:
       "Tar bara emot anmälningar när en lägenhet är annonserad. Nya annonser kommer normalt på onsdagar. Hur hyresgästen väljs framgår inte av sidan.",
   },
+  edslov: {
+    id: "edslov",
+    code: "ed",
+    name: "Roger Edslöv Fastigheter",
+    allocationType: "okänd",
+    listingsUrl: "https://www.edslov.se/",
+    rulesUrl: "https://www.edslov.se/soka-bostad/",
+    howItWorks:
+      "Liten värd med hus på bland annat Kungsholmen, på Södermalm och i Sundbyberg. Lediga lägenheter läggs ut som nyheter på hemsidan eller går via Bostadsförmedlingen. Här visas nyheter som ser ut att gälla en ledig lägenhet. Du söker med vanlig post.",
+  },
+  fahlin: {
+    id: "fahlin",
+    code: "fa",
+    name: "Fahlin Förvaltning",
+    allocationType: "okänd",
+    listingsUrl: "https://www.fahlinforvaltning.se/",
+    rulesUrl: "https://www.fahlinforvaltning.se/",
+    howItWorks:
+      "Liten värd med bostadshus i Stockholm och Solna. Hemsidan skriver ut när inget är ledigt, och du får en träff här när den texten ändras. Du kan mejla en intresseanmälan redan innan.",
+  },
 } as const satisfies Record<string, Landlord>;
 
 export type LandlordId = keyof typeof LANDLORDS;
@@ -116,10 +136,35 @@ export interface ManualLandlord {
   how: string;
   why: string;
   url: string;
+  /** Har hus innanför tullarna. */
+  innerCity?: true;
 }
 
 /** Vägar utan kötid som du behöver kolla själv. */
 export const MANUAL_LANDLORDS: ManualLandlord[] = [
+  {
+    name: "Libeno",
+    owner: "privat",
+    how: "Familjeägt bolag med hus på Sveavägen 59 och Högbergsgatan 64. Hemsidan säger inget om hur lägenheterna hyrs ut, så mejla eller ring och fråga.",
+    why: "Lediga lägenheter visas inte på hemsidan.",
+    url: "https://libeno.se/vara-fastigheter/",
+    innerCity: true,
+  },
+  {
+    name: "Liljeroth Fastigheter",
+    owner: "privat",
+    how: "Hyreslägenheter i Stockholm och Sundbyberg, med kontor på Polhemsgatan. Hemsidan säger inget om hur lägenheterna hyrs ut, så mejla och fråga.",
+    why: "Lediga lägenheter visas inte på hemsidan.",
+    url: "https://liljerothfastigheter.se/vara-fastigheter/",
+    innerCity: true,
+  },
+  {
+    name: "Hellströms Förvaltning",
+    owner: "privat",
+    how: "Litet familjeföretag i Stockholm utan kö. Du mejlar svar på deras frågor. De skriver att lediga lägenheter är ovanliga och att varje anmälan gäller en viss ledig lägenhet.",
+    why: "Lediga lägenheter visas inte på hemsidan.",
+    url: "https://hellstromsforvaltning.se/intresseanmalan-2/",
+  },
   {
     name: "Slättö",
     owner: "privat",

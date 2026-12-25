@@ -1,12 +1,13 @@
 import type { AllocationType, Listing } from "./types.ts";
 import { ALL_LANDLORDS } from "./landlords.ts";
-import { MUNICIPALITIES } from "./municipalities.ts";
+import { inPlaces, partOf, PLACE_CHOICES } from "./places.ts";
 
 /** Det en sökande vill ha. Används av filtren på sidan och av notiserna, så att de alltid ger samma svar. */
 export interface Criteria {
   /** Fritext på adress och område. Komma betyder "eller". */
   text: string;
   sources: string[];
+  /** Kommuner och delar av innerstaden, ur PLACE_CHOICES. Det räcker att en stämmer. */
   municipalities: string[];
   allocation: AllocationType[];
   maxRent: number | null;
@@ -16,14 +17,20 @@ export interface Criteria {
 
 export const NO_CRITERIA: Criteria = { text: "", sources: [], municipalities: [], allocation: [], maxRent: null, minRooms: null, minSqm: null };
 
+/** Den som söker på "Hornstull" ska även se annonser där värden bara skrivit "Södermalm". */
+function isWiderArea(l: Listing, term: string): boolean {
+  const part = partOf(term);
+  return part !== null && l.municipality === "Stockholm" && l.area.toLowerCase() === part.toLowerCase();
+}
+
 /** Uppgifter som saknas i annonsen räknas som en träff, så att ingen lägenhet missas. */
 export function matches(l: Listing, c: Criteria): boolean {
   const haystack = `${l.title} ${l.area} ${l.municipality ?? ""} ${l.sourceName}`.toLowerCase();
   const alternatives = c.text.toLowerCase().split(",").map((part) => part.trim()).filter(Boolean);
   return (
-    (alternatives.length === 0 || alternatives.some((part) => part.split(/\s+/).every((word) => haystack.includes(word)))) &&
+    (alternatives.length === 0 || alternatives.some((part) => part.split(/\s+/).every((word) => haystack.includes(word)) || isWiderArea(l, part))) &&
     (c.sources.length === 0 || c.sources.includes(l.sourceId)) &&
-    (c.municipalities.length === 0 || l.municipality === null || c.municipalities.includes(l.municipality)) &&
+    inPlaces(l, c.municipalities) &&
     (c.allocation.length === 0 || c.allocation.includes(l.allocationType)) &&
     (c.maxRent === null || l.rent === null || l.rent <= c.maxRent) &&
     (c.minRooms === null || l.rooms === null || l.rooms >= c.minRooms) &&
@@ -64,7 +71,7 @@ const fromBase64Url = (code: string) =>
 const mask = <T>(all: readonly T[], chosen: readonly T[]) => all.reduce((sum, item, i) => sum + (chosen.includes(item) ? 2 ** i : 0), 0);
 const unmask = <T>(all: readonly T[], value: number) => all.filter((_, i) => Math.floor(value / 2 ** i) % 2 === 1);
 
-/** Gör om kriterierna till en kort kod: version, fördelning, hyra, rum, yta, kommuner, hyresvärdar, sökord. */
+/** Gör om kriterierna till en kort kod: version, fördelning, hyra, rum, yta, platser, hyresvärdar, sökord. */
 export function encode(c: Criteria): string {
   const codes = c.sources.map((id) => ALL_LANDLORDS.find((l) => l.id === id)?.code ?? "").join("");
   return [
@@ -73,7 +80,7 @@ export function encode(c: Criteria): string {
     (c.maxRent ?? 0).toString(36),
     c.minRooms ?? 0,
     (c.minSqm ?? 0).toString(36),
-    mask(MUNICIPALITIES, c.municipalities).toString(36),
+    mask(PLACE_CHOICES, c.municipalities).toString(36),
     codes,
     toBase64Url(c.text.trim()),
   ].join("-");
@@ -81,7 +88,7 @@ export function encode(c: Criteria): string {
 
 /** Returnerar null om koden är trasig. Koden kommer utifrån, så lita inte på den. */
 export function decode(code: string): Criteria | null {
-  const m = code.match(/^1-([0-7])-([0-9a-z]{1,4})-(\d)-([0-9a-z]{1,2})-([0-9a-z]{1,6})-((?:[a-z0-9]{2})*)-([A-Za-z0-9_-]*)$/);
+  const m = code.match(/^1-([0-7])-([0-9a-z]{1,4})-(\d)-([0-9a-z]{1,2})-([0-9a-z]{1,8})-((?:[a-z0-9]{2})*)-([A-Za-z0-9_-]*)$/);
   if (!m || code.length > MAX_CODE) return null;
   const [, allocation, rent, minRooms, sqm, places, codes, text] = m as unknown as string[];
   try {
@@ -93,7 +100,7 @@ export function decode(code: string): Criteria | null {
       maxRent: parseInt(rent!, 36) || null,
       minRooms: Number(minRooms) || null,
       minSqm: parseInt(sqm!, 36) || null,
-      municipalities: unmask(MUNICIPALITIES, parseInt(places!, 36)),
+      municipalities: unmask(PLACE_CHOICES, parseInt(places!, 36)),
       sources,
       text: fromBase64Url(text!).replace(/[\u0000-\u001f]/g, ""),
     };

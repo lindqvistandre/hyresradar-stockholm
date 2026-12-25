@@ -1,4 +1,5 @@
 import { type Criteria, matches } from "../shared/criteria.ts";
+import { INNER_CITY, INNER_PARTS } from "../shared/places.ts";
 import type { AllocationType, Listing } from "../shared/types.ts";
 
 export type Sort = "nyast" | "hyra" | "rum" | "yta" | "kvmpris";
@@ -23,6 +24,18 @@ export const DEFAULT_FILTERS: Filters = {
 
 export function activeCount(f: Filters): number {
   return [f.sources.length, f.municipalities.length, f.allocation.length, f.maxRent, f.minRooms, f.minSqm, f.onlyNew, f.onlySaved].filter(Boolean).length;
+}
+
+/**
+ * Det senaste valet gäller: hela Stockholm, hela innerstan och en del av innerstan utesluter varandra.
+ * Annars skulle "Stockholm" göra att ett val av Södermalm inte märks.
+ */
+export function pickPlaces(before: string[], next: string[]): string[] {
+  const added = next.find((place) => !before.includes(place));
+  if (!added) return next;
+  const isPart = INNER_PARTS.includes(added);
+  const drop = added === "Stockholm" ? [INNER_CITY, ...INNER_PARTS] : added === INNER_CITY ? ["Stockholm", ...INNER_PARTS] : isPart ? ["Stockholm", INNER_CITY] : [];
+  return next.filter((place) => !drop.includes(place));
 }
 
 const whole = (text: string, max: number) => Math.min(max, Math.max(0, Math.round(Number(text) || 0))) || null;

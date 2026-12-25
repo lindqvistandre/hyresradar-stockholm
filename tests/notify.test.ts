@@ -5,7 +5,8 @@ import { accessOf, applyUpdates, decrypt, encrypt, notificationsFor, type Subscr
 import { pack, type RelayMessage, unpack } from "../src/shared/relay.ts";
 import { type Criteria, decode, encode, matches, MAX_CODE, NO_CRITERIA } from "../src/shared/criteria.ts";
 import { ALL_LANDLORDS } from "../src/shared/landlords.ts";
-import { MUNICIPALITIES } from "../src/shared/municipalities.ts";
+import { INNER_CITY, PLACE_CHOICES } from "../src/shared/places.ts";
+import { pickPlaces } from "../src/web/filters.ts";
 import type { Listing } from "../src/shared/types.ts";
 
 const listing = (patch: Partial<Listing> = {}): Listing => ({
@@ -16,10 +17,10 @@ const listing = (patch: Partial<Listing> = {}): Listing => ({
 const full: Criteria = { text: "Hökarängen, Farsta", sources: ["wahlin", "stena"], municipalities: ["Stockholm", "Österåker"], allocation: ["lottning"], maxRent: 12500, minRooms: 2, minSqm: 45 };
 
 test("koden går fram och tillbaka och får plats i en Telegram-länk", () => {
-  for (const c of [NO_CRITERIA, full, { ...NO_CRITERIA, sources: ALL_LANDLORDS.map((l) => l.id), municipalities: MUNICIPALITIES, maxRent: 999_999, minSqm: 999 }]) {
+  for (const c of [NO_CRITERIA, full, { ...NO_CRITERIA, sources: ALL_LANDLORDS.map((l) => l.id), municipalities: PLACE_CHOICES, maxRent: 999_999, minSqm: 999 }]) {
     const code = encode(c);
     assert.match(code, /^[A-Za-z0-9_-]+$/);
-    assert.deepEqual(decode(code), { ...c, municipalities: MUNICIPALITIES.filter((m) => c.municipalities.includes(m)) });
+    assert.deepEqual(decode(code), { ...c, municipalities: PLACE_CHOICES.filter((m) => c.municipalities.includes(m)) });
   }
   assert.ok(encode(full).length <= MAX_CODE);
   for (const bad of ["", "hej", "2-0-0-0-0-0--", "1-0-0-0-0-0-zz-", "1-0-0-0-0-0--%%%", `1-0-0-0-0-0--${"a".repeat(80)}`]) assert.equal(decode(bad), null, bad);
@@ -121,4 +122,31 @@ test("mejl: anmälan, ändring, notis och avslut", async () => {
   assert.deepEqual(book.subscribers, {});
   assert.equal(await unpack(await pack(join("a@x.se", all), "annan hemlighet"), secret), null);
   assert.equal(await unpack("skräp", secret), null);
+});
+
+test("innerstan går att välja, hel eller i delar", () => {
+  const at = (area: string, places: string[], municipality: string | null = "Stockholm") => matches(listing({ area, municipality }), { ...NO_CRITERIA, municipalities: places });
+  for (const area of ["Södermalm", "Hornstull", "Östermalm", "S:t Eriksplan", "Gärdet", "City", "Stockholms innerstad", "Vasastaden"]) assert.ok(at(area, [INNER_CITY]), area);
+  for (const area of ["Farsta", "Villastaden", "Hammarby Sjöstad", "Rinkeby"]) assert.equal(at(area, [INNER_CITY]), false, area);
+  assert.ok(at("Medborgarplatsen", ["Södermalm"]));
+  assert.equal(at("Östermalm", ["Södermalm"]), false);
+  assert.equal(at("Östermalm", [INNER_CITY], "Södertälje"), false);
+  assert.ok(at("Stockholm", ["Östermalm"]), "okänt läge ska inte döljas");
+  assert.ok(at("Råsunda", [INNER_CITY, "Solna"], "Solna"));
+  assert.ok(at("Södermalm", ["Stockholm"]));
+  const search = (text: string, area: string) => matches(listing({ area }), { ...NO_CRITERIA, text });
+  assert.ok(search("Hornstull", "Södermalm"));
+  assert.equal(search("Hornstull", "Mariatorget"), false);
+  assert.equal(search("Hornstull", "Farsta"), false);
+});
+
+test("gamla koder betyder samma sak som förut", () => {
+  assert.deepEqual(decode("1-0-0-0-0-0--")?.municipalities, []);
+  assert.deepEqual(decode(`1-0-0-0-0-${(2 ** 15 + 2 ** 25).toString(36)}--`)?.municipalities, ["Stockholm", "Österåker"]);
+});
+
+test("senaste platsvalet ersätter det som krockar", () => {
+  assert.deepEqual(pickPlaces(["Stockholm", "Nacka"], ["Stockholm", "Nacka", "Södermalm"]), ["Nacka", "Södermalm"]);
+  assert.deepEqual(pickPlaces(["Södermalm"], ["Södermalm", INNER_CITY]), [INNER_CITY]);
+  assert.deepEqual(pickPlaces(["Södermalm"], ["Södermalm", "Östermalm"]), ["Södermalm", "Östermalm"]);
 });

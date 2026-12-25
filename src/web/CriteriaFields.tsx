@@ -1,7 +1,8 @@
 import { ALLOCATIONS } from "../shared/criteria.ts";
 import { ALL_LANDLORDS } from "../shared/landlords.ts";
+import { INNER_CITY, INNER_PARTS } from "../shared/places.ts";
 import { MUNICIPALITIES } from "../shared/municipalities.ts";
-import type { Filters } from "./filters.ts";
+import { type Filters, pickPlaces } from "./filters.ts";
 import { ALLOCATION_LABEL } from "./format.ts";
 
 interface ChoiceProps<T extends string> {
@@ -9,16 +10,18 @@ interface ChoiceProps<T extends string> {
   options: readonly (readonly [T, string])[];
   chosen: T[];
   onChange: (chosen: T[]) => void;
+  /** Visas när inget är valt. */
+  none?: string;
 }
 
 /** Hopfälld lista där man kan kryssa i flera. */
-function Choice<T extends string>({ label, options, chosen, onChange }: ChoiceProps<T>) {
+function Choice<T extends string>({ label, options, chosen, onChange, none = "Alla" }: ChoiceProps<T>) {
   const names = options.filter(([id]) => chosen.includes(id)).map(([, name]) => name);
   return (
     <details className="choice">
       <summary>
         <span className="muted">{label}</span>
-        <span className="chosen">{names.length === 0 ? "Alla" : names.length < 3 ? names.join(", ") : `${names.length} valda`}</span>
+        <span className="chosen">{names.length === 0 ? none : names.length < 3 ? names.join(", ") : `${names.length} valda`}</span>
       </summary>
       <div className="options">
         {options.map(([id, name]) => (
@@ -67,7 +70,20 @@ export function CriteriaFields({ filters, set, disabledSources }: { filters: Fil
         </label>
       </div>
       <div className="choices">
-        <Choice label="Kommun" options={MUNICIPALITIES.map((m) => [m, m] as const)} chosen={filters.municipalities} onChange={(municipalities) => set({ municipalities })} />
+        <Choice
+          label="Innerstan"
+          none={filters.municipalities.length > 0 ? "Inget valt" : "Alla"}
+          options={[[INNER_CITY, "Hela innerstan"], ...INNER_PARTS.map((part) => [part, part] as const)]}
+          chosen={filters.municipalities}
+          onChange={(next) => set({ municipalities: pickPlaces(filters.municipalities, next) })}
+        />
+        <Choice
+          label="Kommun"
+          none={filters.municipalities.length > 0 ? "Inget valt" : "Alla"}
+          options={MUNICIPALITIES.map((m) => [m, m] as const)}
+          chosen={filters.municipalities}
+          onChange={(next) => set({ municipalities: pickPlaces(filters.municipalities, next) })}
+        />
         <Choice
           label="Hyresvärd"
           options={ALL_LANDLORDS.filter((l) => !disabledSources.includes(l.id)).map((l) => [l.id, l.name] as const)}

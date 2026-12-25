@@ -103,7 +103,7 @@ export function ManualList() {
           <li key={landlord.name}>
             <div className="source-head">
               <h3>{landlord.name}</h3>
-              <span className="muted">{landlord.owner === "privat" ? "Privat" : "Kommunal"}</span>
+              <span className="muted">{landlord.owner === "privat" ? "Privat" : "Kommunal"}{landlord.innerCity && ", innerstan"}</span>
             </div>
             <p>{landlord.how}</p>
             <p className="muted">{landlord.why}</p>

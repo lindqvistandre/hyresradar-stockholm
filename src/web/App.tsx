@@ -184,10 +184,13 @@ export function App() {
                   <p>
                     {data.listings.length === 0
                       ? "Inga lägenheter ligger ute just nu. Sidan uppdateras av sig själv när något dyker upp."
-                      : "Inga lägenheter matchar dina filter."}
+                      : "Inga lägenheter matchar dina filter just nu. Slå på en notis med samma val, så får du veta när något dyker upp."}
                   </p>
                   {data.listings.length > 0 && (
-                    <button type="button" className="primary" onClick={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}>Rensa filter</button>
+                    <div className="actions">
+                      <a className="primary" href="#notiser">Få notis</a>
+                      <button type="button" className="quiet" onClick={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}>Rensa filter</button>
+                    </div>
                   )}
                 </div>
               ) : (

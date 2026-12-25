@@ -10,6 +10,8 @@ import type { RawListing } from "../src/adapters/types.ts";
 import { applyResult, emptyHistory, toPublicFile } from "../src/scraper/history.ts";
 import { parseDate, parseRent, parseRooms, parseSqm } from "../src/scraper/parse.ts";
 import { splitPlace } from "../src/scraper/region.ts";
+import { parsePosts } from "../src/adapters/edslov.ts";
+import { parseFahlin } from "../src/adapters/fahlin.ts";
 import { LANDLORDS } from "../src/shared/landlords.ts";
 import type { Settings } from "../src/shared/types.ts";
 
@@ -129,4 +131,29 @@ test("schemat följer inställningarna", () => {
   assert.equal(isDue(settings, ago(noon, 30), noon).due, true);
   assert.equal(isDue(settings, ago(night, 60), night).due, false);
   assert.equal(isDue(settings, ago(night, 120), night).due, true);
+});
+
+test("skiljer Stockholms innerstad från stadsdelar med samma namn", () => {
+  assert.equal(splitPlace("Södertälje - Östermalm").municipality, "Södertälje");
+  assert.deepEqual(splitPlace("Stockholm - Hornstull"), { area: "Hornstull", municipality: "Stockholm" });
+  assert.equal(splitPlace("Kungsholmen").municipality, "Stockholm");
+});
+
+test("Fahlin: träff först när hemsidan slutar säga att inget är ledigt", () => {
+  assert.deepEqual(parseFahlin("Om oss Bostadssökande Vi har tyvärr inga lediga lägenheter för uthyrning. Vill du ändå"), []);
+  assert.equal(parseFahlin("Bostadssökande Vi har nu en lägenhet på 2 rum för uthyrning").length, 1);
+  assert.throws(() => parseFahlin("Sidan är under ombyggnad"));
+});
+
+test("Edslöv: bara nyheter om lediga lägenheter", () => {
+  const now = Date.parse("2026-12-25");
+  const post = (title: string, text: string, date = "december 17, 2026") => ({ title, text, date, url: "https://www.edslov.se/uncategorized/x/" });
+  const hit = parsePosts([post("Ledig lägenhet", "Igeldammsgatan 36, 2 rok, 54 kvm, 9 500 kr.")], now);
+  assert.deepEqual([hit[0]?.area, hit[0]?.rooms, hit[0]?.sqm, hit[0]?.rent], ["Kungsholmen", 2, 54, 9500]);
+  assert.equal(parsePosts([post("Ledig lägenhet", "Igeldammsgatan 36", "september 4, 2026")], now).length, 0);
+  for (const [title, text] of [
+    ["Kavaljersstigen", "Det finns fortfarande lediga P-platser och garage på Kavaljersstigen för uthyrning."],
+    ["Skebokvarnsvägen 105", "Vi behöver gå in för att laga en stam, berörda lägenheter blir separat aviserade."],
+    ["Länktips!", "Hyr du i andra hand hos oss? Olovlig andrahandsuthyrning av lägenheter förekommer."],
+  ] as const) assert.equal(parsePosts([post(title, text)], now).length, 0, title);
 });

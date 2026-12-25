@@ -1,4 +1,5 @@
 import { MUNICIPALITIES } from "../shared/municipalities.ts";
+import { isStockholmDistrict } from "../shared/places.ts";
 
 /** Orter som hyresvärdar skriver i stället för kommunen. Lägg till fler vid behov. */
 const PLACES: Record<string, string> = {
@@ -13,26 +14,14 @@ const PLACES: Record<string, string> = {
   rissne: "Sundbyberg", "väsby": "Upplands Väsby",
 };
 
-/** Stadsdelar i Stockholms stad. */
-const STOCKHOLM = [
-  "Farsta", "Farsta strand", "Hökarängen", "Gubbängen", "Tallkrogen", "Sköndal", "Bagarmossen", "Skarpnäck", "Kärrtorp", "Björkhagen",
-  "Hammarbyhöjden", "Enskede", "Enskededalen", "Enskede gård", "Årsta", "Johanneshov", "Gullmarsplan", "Bandhagen", "Högdalen", "Rågsved",
-  "Hagsätra", "Älvsjö", "Fruängen", "Hägersten", "Hägerstensåsen", "Midsommarkransen", "Telefonplan", "Västertorp", "Aspudden",
-  "Gröndal", "Liljeholmen", "Skärholmen", "Bredäng", "Sätra", "Vårberg", "Södermalm", "Gamla stan", "Kungsholmen", "Norrmalm", "Vasastan",
-  "Östermalm", "Gärdet", "Hjorthagen", "Norra Djurgårdsstaden", "Hammarby Sjöstad", "Bromma", "Abrahamsberg", "Alvik", "Traneberg",
-  "Blackeberg", "Råcksta", "Vällingby", "Grimsta", "Hässelby", "Hässelby gård", "Hässelby strand", "Hässelby villastad", "Spånga",
-  "Tensta", "Rinkeby", "Husby", "Akalla", "Kista", "Bromsten", "Solberga", "Svedmyra", "Stureby",
-];
-
 const key = (value: string) => value.toLowerCase().trim();
-const districts = new Set(STOCKHOLM.map(key));
 const byName = new Map(MUNICIPALITIES.map((name) => [key(name), name]));
 
 /** Första träffen vinner, så skicka den mest precisa platsen först. */
 export function municipalityOf(...places: (string | null | undefined)[]): string | null {
   for (const place of places) {
     if (!place) continue;
-    const found = PLACES[key(place)] ?? (districts.has(key(place)) ? "Stockholm" : undefined) ?? byName.get(key(place));
+    const found = PLACES[key(place)] ?? (isStockholmDistrict(place) ? "Stockholm" : undefined) ?? byName.get(key(place));
     if (found) return found;
   }
   return null;
@@ -45,5 +34,7 @@ export function splitPlace(text: string): { area: string; municipality: string |
   const first = municipalityOf(parts[0]);
   // "Gävle - Sätra" ligger inte i länet, även om Sätra också finns i Stockholm.
   if (!first) return { area, municipality: null };
+  // "Södertälje - Östermalm" ligger i Södertälje. Stockholm används däremot ibland om hela länet.
+  if (first !== "Stockholm" && isStockholmDistrict(area)) return { area, municipality: first };
   return { area, municipality: municipalityOf(area) ?? first };
 }

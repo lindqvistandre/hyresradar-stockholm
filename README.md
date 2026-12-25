@@ -88,6 +88,8 @@ npm test
 
 ## Lägga till en hyresvärd
 
+Platser och delar av innerstaden finns i `src/shared/places.ts`. Namn som saknas där räknas som okänt läge och visas ändå i innerstadsfiltret.
+
 Kontrollera först att värden inte går på kötid, och att villkor och `robots.txt` tillåter automatisk hämtning. Besökare kan föreslå värdar via länken på fliken Hyresvärdar, och förslagen hamnar under Issues.
 
 ### Utan kod
