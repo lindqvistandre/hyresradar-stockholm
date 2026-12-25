@@ -61,6 +61,10 @@ export function FilterPanel({ data, filters, onChange, shown }: Props) {
             <input type="checkbox" checked={filters.onlySaved} onChange={(e) => set({ onlySaved: e.target.checked })} />
             Endast sparade
           </label>
+          <label className="check">
+            <input type="checkbox" checked={filters.hideApplied} onChange={(e) => set({ hideApplied: e.target.checked })} />
+            Dölj sökta
+          </label>
         </div>
       </div>
 

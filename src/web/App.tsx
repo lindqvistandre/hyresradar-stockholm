@@ -7,16 +7,21 @@ import { FilterPanel } from "./FilterPanel.tsx";
 import { Invite } from "./Invite.tsx";
 import { ListingRow } from "./ListingRow.tsx";
 import { ManualList, NameBoard, SourceDetails } from "./Landlords.tsx";
+import { Contacts } from "./Contacts.tsx";
 import { Leave } from "./MailSignup.tsx";
+import { MyPage } from "./MyPage.tsx";
 import { Notify } from "./Notify.tsx";
 import { Unlock } from "./Unlock.tsx";
+import { useMine } from "./useMine.ts";
 import { useStored } from "./useStored.ts";
 
-type View = "lagenheter" | "notiser" | "hyresvardar" | "borttagna";
+type View = "lagenheter" | "mina" | "kontakter" | "notiser" | "hyresvardar" | "borttagna";
 const VIEWS: [View, string][] = [
   ["lagenheter", "Lägenheter"],
+  ["mina", "Min sida"],
+  ["kontakter", "Kontakter"],
   ["notiser", "Notiser"],
-  ["hyresvardar", "Hyresvärdar"],
+  ["hyresvardar", "Värdar"],
   ["borttagna", "Nyss borta"],
 ];
 const viewFromHash = (): View => VIEWS.find(([id]) => `#${id}` === location.hash)?.[0] ?? "lagenheter";
@@ -36,9 +41,8 @@ export function App() {
   const [now, setNow] = useState(Date.now);
   const [view, setView] = useState<View>(viewFromHash);
   const [filters, setFilters] = useStored<Filters>("filter", DEFAULT_FILTERS, (stored) => ({ ...DEFAULT_FILTERS, ...stored }));
-  const [savedIds, setSavedIds] = useStored<string[]>("sparade", []);
+  const mine = useMine(data?.mailRelay ?? null);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme ?? "dark");
-  const saved = useMemo(() => new Set(savedIds), [savedIds]);
 
   const load = useCallback(async () => {
     if (__LOCKED__ && !key) return;
@@ -108,14 +112,13 @@ export function App() {
       // Temat gäller då bara den här gången.
     }
   };
-  const toggleSaved = (id: string) => setSavedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const showSource = (source: string) => {
     setFilters({ ...DEFAULT_FILTERS, sources: [source] });
     location.hash = "lagenheter";
     scrollTo({ top: 0 });
   };
 
-  const shown = useMemo(() => (data ? applyFilters(data.listings, filters, saved) : []), [data, filters, saved]);
+  const shown = useMemo(() => (data ? applyFilters(data.listings, filters, mine.saved, mine.applied) : []), [data, filters, mine.saved, mine.applied]);
   const fresh = data?.listings.filter((l) => l.isNew).length ?? 0;
   const watched = data?.sources.filter((s) => s.status !== "disabled") ?? [];
   const failing = watched.filter((s) => s.status === "error");
@@ -155,7 +158,7 @@ export function App() {
           )}
           <nav aria-label="Vyer">
             {VIEWS.map(([id, label]) => (
-              <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{label}</a>
+              <a key={id} href={`#${id}`} aria-current={view === id ? "page" : undefined}>{label}{id === "kontakter" && mine.dueCount > 0 && <span className="tab-count">{mine.dueCount}<span className="sr"> att höra av sig till</span></span>}</a>
             ))}
           </nav>
         </div>
@@ -196,7 +199,7 @@ export function App() {
               ) : (
                 <ul className="listings">
                   {shown.map((listing) => (
-                    <ListingRow key={listing.id} listing={listing} now={now} saved={saved.has(listing.id)} onSave={toggleSaved} />
+                    <ListingRow key={listing.id} listing={listing} now={now} saved={mine.saved.has(listing.id)} onSave={mine.toggleSaved} appliedAt={mine.applied[listing.id]?.at} onApply={mine.toggleApplied} finances={mine.finances} />
                   ))}
                 </ul>
               )}
@@ -206,6 +209,9 @@ export function App() {
             </aside>
           </div>
         )}
+
+        {data && view === "mina" && <MyPage data={data} mine={mine} now={now} />}
+        {data && view === "kontakter" && <Contacts mine={mine} />}
 
         {data && view === "hyresvardar" && (
           <>

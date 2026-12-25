@@ -76,7 +76,7 @@ main { padding-block: 1.25rem 3rem; }
 .empty button { margin-top: 1rem; }
 
 /* Kontroller */
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 .primary, .quiet {
   display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.4rem 1rem;
   border-radius: 4px; border: 1px solid var(--line); background: none; text-decoration: none; cursor: pointer; white-space: nowrap;
@@ -85,8 +85,9 @@ button, input, select { font: inherit; color: inherit; }
 .quiet:hover { border-color: var(--text); }
 .quiet[aria-pressed="true"] { border-color: var(--action); font-weight: 600; }
 .link { border: 0; background: none; padding: 0.4rem 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-input:not([type="checkbox"]), select { min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); width: 100%; min-width: 0; }
-input::placeholder { color: var(--muted); opacity: 1; }
+input:not([type="checkbox"]), select, textarea { min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); width: 100%; min-width: 0; }
+textarea { line-height: 1.5; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--action); margin: 0; flex: none; }
 .check { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
 
@@ -136,6 +137,37 @@ legend { padding: 0; color: var(--muted); font-size: 0.9rem; }
 .note-text { max-width: 68ch; padding-top: 1rem; }
 .manual { padding-top: 2.5rem; }
 .suggest { padding-top: 1.25rem; }
+
+/* Min sida och kontakter */
+.mine { display: grid; gap: 2.5rem; }
+.mine > section { min-width: 0; }
+.mine h2 + ul { margin-top: 0.6rem; }
+.applied .link { flex: none; }
+.mine .fields .field { padding: 0; }
+.form-grid { display: grid; gap: 0 1.5rem; max-width: 820px; }
+.mine h3 + .form-grid { padding-top: 0.6rem; }
+.mine .field { max-width: 820px; }
+.letter { padding-top: 0.75rem; }
+.applied { border-top: 1px solid var(--line); }
+.applied li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 0.9rem; border-bottom: 1px solid var(--line); }
+.applied h3 { font-size: 1.05rem; }
+.income { display: grid; gap: 0 3rem; margin-top: 1rem; border-top: 1px solid var(--line); }
+.income li { display: grid; gap: 0.25rem; align-content: start; justify-items: start; padding-block: 0.9rem; border-bottom: 1px solid var(--line); }
+.income h3 { font-size: 1.05rem; }
+.income strong { text-align: right; }
+.income a { text-underline-offset: 3px; }
+.income-ok { grid-column: 1 / -1; color: var(--ok); }
+.applied-badge { color: var(--ok); }
+.tab-count { margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 3px; background: var(--action); color: var(--on-action); font-size: 0.85rem; font-weight: 600; }
+.due { color: var(--warn); font-weight: 600; white-space: nowrap; }
+.every { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 1.25rem; }
+.every select { width: auto; }
+.reminders { max-width: 720px; display: grid; gap: 0.6rem; justify-items: start; }
+.reminders .mail-form { gap: 0.6rem; }
+.sources + .link + .add, .sources + .add { margin-top: 1.5rem; }
+.add { max-width: 520px; margin-bottom: 2.5rem; }
+.add form { padding: 0.25rem 0.75rem 0.9rem; }
+.actions .link { padding-inline: 0.25rem; }
 
 /* Lägenheter */
 .listings { border-top: 1px solid var(--line); }
@@ -205,7 +237,7 @@ footer a { margin-right: 1.25rem; text-underline-offset: 3px; }
   .quick { flex-wrap: wrap; }
   .choices { grid-template-columns: 1fr 1fr; align-items: start; }
   .channels { grid-template-columns: repeat(3, 1fr); border-top: 0; }
-  .sources { grid-template-columns: 1fr 1fr; }
+  .sources, .income, .form-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 1000px) {
   .columns { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 3rem; align-items: start; }

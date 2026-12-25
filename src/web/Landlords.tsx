@@ -97,13 +97,13 @@ export function ManualList() {
   return (
     <section className="manual">
       <h2>Fler vägar utan kötid</h2>
-      <p className="intro">De här går inte att bevaka automatiskt, eller ligger utanför bevakningen av privata hyresvärdar. Titta in själv då och då.</p>
+      <p className="intro">De här går inte att bevaka automatiskt, eller ligger utanför bevakningen av privata hyresvärdar. Titta in själv då och då. Små värdar att mejla eller ringa finns under <a href="#kontakter">Kontakter</a>.</p>
       <ul className="sources">
         {MANUAL_LANDLORDS.map((landlord) => (
           <li key={landlord.name}>
             <div className="source-head">
               <h3>{landlord.name}</h3>
-              <span className="muted">{landlord.owner === "privat" ? "Privat" : "Kommunal"}{landlord.innerCity && ", innerstan"}</span>
+              <span className="muted">{landlord.owner === "privat" ? "Privat" : "Kommunal"}</span>
             </div>
             <p>{landlord.how}</p>
             <p className="muted">{landlord.why}</p>

@@ -68,6 +68,12 @@ Var och en skriver sin e-postadress under fliken Notiser och trycker på Få mej
 
 Anmälan krypteras i webbläsaren och hämtas via ntfy.sh vid nästa kontroll. Adresserna ligger krypterade på grenen `data` och kan inte läsas av andra på sidan. En ny anmälan med samma adress ersätter den gamla. Varje mejl har en länk för att avsluta. Byter du applösenord behöver alla anmäla sig igen.
 
+### Påminnelser
+
+Var och en slår på dem under Min sida eller Kontakter. Ett mejl kommer dagen innan en sparad lägenhet stänger och när det är dags att höra av sig till en värd på kontaktlistan. Bara lägenheternas id, kontakternas namn och datum skickas, krypterat på samma sätt som mejlanmälan. Brevet, inkomsten och övriga uppgifter stannar i webbläsaren och följer inte med till en annan enhet.
+
+Kontakterna finns i `src/shared/contacts.ts` och inkomstkraven i `src/shared/income.ts`.
+
 ### RSS och Discord
 
 - **RSS:** `/data/feed.xml` på sidan, utan filter. Finns bara när sidan är öppen för alla.

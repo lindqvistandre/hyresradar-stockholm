@@ -1,7 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { RELAY_HOST, topicOf, unpack } from "../shared/relay.ts";
 import type { ListingsFile, Settings } from "../shared/types.ts";
-import { applyMail, emptyBook, type Incoming, lockBook, openBook, relaySecretOf, reportMailError, transportFor } from "./mail.ts";
+import { applyMail, emptyBook, type Incoming, type MailOutbox, lockBook, openBook, relaySecretOf, reportMailError, transportFor } from "./mail.ts";
+import { remindersDue, stockholmTime } from "./reminders.ts";
 import { DATA, readJson, readText } from "./site.ts";
 
 const { MAIL_USER: user, MAIL_APP_PASSWORD: password } = process.env;
@@ -47,9 +48,11 @@ if (!user || !password || !file) {
     }
     const incoming = await poll(secret).catch((error: Error) => (console.log(`::warning title=Mejl::${error.message}`), []));
     const confirm = applyMail(book, incoming, password, Date.now());
+    // Markeras innan de skickas, så att ingen får samma påminnelse två gånger.
+    const due = remindersDue(book, file.listings, stockholmTime(new Date()));
     await writeFile(FILE, lockBook(book, password));
     await mkdir(".tmp", { recursive: true });
-    await writeFile(".tmp/mail.json", JSON.stringify(confirm));
+    await writeFile(".tmp/mail.json", JSON.stringify({ ...confirm, due } satisfies MailOutbox));
     console.log("Mejl: inloggningen fungerar och anmälningarna är hämtade.");
   } else process.exitCode = 1;
 }

@@ -7,7 +7,26 @@ export const RELAY_HOST = "https://ntfy.sh";
 
 export type RelayMessage =
   | { type: "join"; address: string; code: string; at: number }
-  | { type: "leave"; token: string; at: number };
+  | { type: "leave"; token: string; at: number }
+  | Remind;
+
+/** Allt som ska påminnas om, varje gång det ändras. Bara id, namn och datum lämnar webbläsaren. */
+export interface Remind {
+  type: "remind";
+  address: string;
+  /** Sant när någon slår på påminnelser. Annars uppdateras bara den som redan har dem. */
+  start: boolean;
+  /** Sant när någon stänger av dem. */
+  stop?: boolean;
+  /** Id på sparade lägenheter som inte är sökta än. */
+  saved: string[];
+  /** Kontakter att höra av sig till, med datum (ÅÅÅÅ-MM-DD). */
+  contacts: [name: string, due: string][];
+  at: number;
+}
+
+/** ntfy gör om längre meddelanden till bilagor. */
+export const MAX_MESSAGE = 4000;
 
 const text = new TextEncoder();
 const toText = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -35,6 +54,11 @@ export async function unpack(packed: string, secret: string): Promise<RelayMessa
     const message = JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
     if (typeof message.at !== "number") return null;
     if (message.type === "join" && typeof message.address === "string" && typeof message.code === "string") return message as RelayMessage;
+    if (
+      message.type === "remind" && typeof message.address === "string" && typeof message.start === "boolean" &&
+      Array.isArray(message.saved) && message.saved.every((id) => typeof id === "string") &&
+      Array.isArray(message.contacts) && message.contacts.every((c) => Array.isArray(c) && typeof c[0] === "string" && typeof c[1] === "string")
+    ) return message as unknown as RelayMessage;
     if (message.type === "leave" && typeof message.token === "string") return message as RelayMessage;
     return null;
   } catch {

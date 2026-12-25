@@ -15,15 +15,16 @@ export interface Filters {
   minSqm: string;
   onlyNew: boolean;
   onlySaved: boolean;
+  hideApplied: boolean;
   sort: Sort;
 }
 
 export const DEFAULT_FILTERS: Filters = {
-  text: "", sources: [], municipalities: [], allocation: [], maxRent: "", minRooms: "", minSqm: "", onlyNew: false, onlySaved: false, sort: "nyast",
+  text: "", sources: [], municipalities: [], allocation: [], maxRent: "", minRooms: "", minSqm: "", onlyNew: false, onlySaved: false, hideApplied: false, sort: "nyast",
 };
 
 export function activeCount(f: Filters): number {
-  return [f.sources.length, f.municipalities.length, f.allocation.length, f.maxRent, f.minRooms, f.minSqm, f.onlyNew, f.onlySaved].filter(Boolean).length;
+  return [f.sources.length, f.municipalities.length, f.allocation.length, f.maxRent, f.minRooms, f.minSqm, f.onlyNew, f.onlySaved, f.hideApplied].filter(Boolean).length;
 }
 
 /**
@@ -64,9 +65,9 @@ const SORTERS: Record<Sort, (a: Listing, b: Listing) => number> = {
   kvmpris: (a, b) => compare(perSqm(a), perSqm(b), 1),
 };
 
-export function applyFilters(listings: Listing[], f: Filters, saved: ReadonlySet<string>): Listing[] {
+export function applyFilters(listings: Listing[], f: Filters, saved: ReadonlySet<string>, applied: Record<string, unknown> = {}): Listing[] {
   const criteria = toCriteria(f);
   return listings
-    .filter((l) => matches(l, criteria) && (!f.onlyNew || l.isNew) && (!f.onlySaved || saved.has(l.id)))
+    .filter((l) => matches(l, criteria) && (!f.onlyNew || l.isNew) && (!f.onlySaved || saved.has(l.id)) && (!f.hideApplied || !applied[l.id]))
     .sort(SORTERS[f.sort]);
 }

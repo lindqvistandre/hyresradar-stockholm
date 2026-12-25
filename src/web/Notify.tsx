@@ -16,7 +16,7 @@ export function Notify({ data, filters, onChange }: Props) {
   const code = encode(criteria);
   const access = data.telegramAccess ?? "";
   const tooLong = access.length + code.length > MAX_CODE;
-  const matching = applyFilters(data.listings, { ...filters, onlyNew: false, onlySaved: false }, new Set()).length;
+  const matching = applyFilters(data.listings, { ...filters, onlyNew: false, onlySaved: false, hideApplied: false }, new Set()).length;
   const { dayIntervalMinutes: day, nightIntervalMinutes: night } = data.settings;
 
   return (

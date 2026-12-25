@@ -2,7 +2,8 @@ import type { Listing, ListingsFile } from "../shared/types.ts";
 import { ALLOCATION_LABEL } from "../shared/criteria.ts";
 import type { BotOutbox } from "./telegram.ts";
 import { summary } from "./feed.ts";
-import { mailsFor, openBook, sendMails, welcomeMail } from "./mail.ts";
+import { type MailOutbox, mailsFor, openBook, reminderMail, reminderStartMail, sendMails, welcomeMail } from "./mail.ts";
+import { stockholmTime } from "./reminders.ts";
 import { DATA, readJson, readText, SITE_URL } from "./site.ts";
 import { call, decrypt, notificationsFor, sendAll } from "./telegram.ts";
 
@@ -19,13 +20,16 @@ async function telegram(token: string) {
 }
 
 async function mail(user: string, password: string) {
-  const confirm = await readJson<string[]>(".tmp/mail.json");
+  const outbox = await readJson<MailOutbox>(".tmp/mail.json");
   const stored = await readText(`${DATA}/mail.enc`);
-  if (!confirm || !stored) return;
+  if (!outbox || !stored) return;
   const book = openBook(stored, password);
   const listings = (await readJson<ListingsFile>(`${DATA}/listings.json`))?.listings ?? [];
-  const welcomes = confirm.map((address) => welcomeMail(address, book.subscribers[address]!, password, SITE_URL, listings));
-  await sendMails(user, password, [...mailsFor(book, fresh, password, SITE_URL), ...welcomes]);
+  const welcomes = outbox.joined.map((address) => welcomeMail(address, book.subscribers[address]!, password, SITE_URL, listings));
+  const { today } = stockholmTime(new Date());
+  const reminders = outbox.due.flatMap((reminder) => reminderMail(reminder, password, SITE_URL, listings, today) ?? []);
+  const started = outbox.reminders.map((address) => reminderStartMail(address, password, SITE_URL));
+  await sendMails(user, password, [...mailsFor(book, fresh, password, SITE_URL), ...reminders, ...welcomes, ...started]);
 }
 
 const COLORS = { "först-till-kvarn": 0xe5674a, lottning: 0x5b9bd5, "värdens-val": 0x8fb573, okänd: 0x8a9a94 } as const;

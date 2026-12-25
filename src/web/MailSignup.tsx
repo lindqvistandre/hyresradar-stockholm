@@ -1,11 +1,7 @@
 import { type FormEvent, useState } from "react";
-import { cleanAddress, isAddress, pack, RELAY_HOST, type RelayMessage, topicOf } from "../shared/relay.ts";
+import { cleanAddress, isAddress } from "../shared/relay.ts";
+import { post } from "./post.ts";
 import { useStored } from "./useStored.ts";
-
-async function post(message: RelayMessage, secret: string): Promise<void> {
-  const response = await fetch(`${RELAY_HOST}/${await topicOf(secret)}`, { method: "POST", body: await pack(message, secret) });
-  if (!response.ok) throw new Error(String(response.status));
-}
 
 interface Props {
   secret: string;
@@ -59,6 +55,13 @@ export function Leave({ link }: { link: string }) {
     try {
       if (!secret || !token) throw new Error("Ofullständig länk");
       await post({ type: "leave", token, at: Date.now() }, secret);
+      // Annars tror den här webbläsaren att påminnelserna fortfarande är på.
+      try {
+        localStorage.removeItem("paminn");
+        localStorage.removeItem("paminn-skickat");
+      } catch {
+        // Inget var sparat.
+      }
       setState("done");
     } catch {
       setState("failed");
@@ -71,7 +74,7 @@ export function Leave({ link }: { link: string }) {
         <p role="status">Klart. Din adress raderas vid nästa kontroll, oftast inom en timme.</p>
       ) : (
         <>
-          <p>Du får inga fler mejl om nya lägenheter, och din adress raderas.</p>
+          <p>Du får inga fler mejl om nya lägenheter eller påminnelser, och din adress raderas.</p>
           <div className="actions"><button type="button" className="primary" onClick={leave} disabled={state === "busy"}>{state === "busy" ? "Avslutar" : "Avsluta mejlen"}</button></div>
           {state === "failed" && <p className="error-text" role="alert">Det gick inte. Kontrollera att hela länken kom med och försök igen.</p>}
         </>

@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import { decode, describe, matches } from "../shared/criteria.ts";
 import { cleanAddress, isAddress, type RelayMessage } from "../shared/relay.ts";
 import type { Listing } from "../shared/types.ts";
+import { cleanFollow, type Follow, type Reminder } from "./reminders.ts";
 import { summary } from "./feed.ts";
 import { listingText } from "./telegram.ts";
 
@@ -11,8 +12,10 @@ export interface MailBook {
   subscribers: Record<string, string>;
   /** Id på meddelanden som redan behandlats, med tidpunkt. */
   seen: Record<string, number>;
+  /** Adress → det som ska påminnas om. */
+  follow: Record<string, Follow>;
 }
-export const emptyBook = (): MailBook => ({ subscribers: {}, seen: {} });
+export const emptyBook = (): MailBook => ({ subscribers: {}, seen: {}, follow: {} });
 
 export interface Mail {
   to: string;
@@ -46,7 +49,8 @@ export function openBook(data: string, password: string): MailBook {
   const raw = Buffer.from(data, "base64");
   const decipher = createDecipheriv("aes-256-gcm", keyOf(password), raw.subarray(0, 12));
   decipher.setAuthTag(raw.subarray(12, 28));
-  return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8")) as MailBook;
+  const book = JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8")) as MailBook;
+  return { ...emptyBook(), ...book };
 }
 
 export interface Incoming {
@@ -54,34 +58,92 @@ export interface Incoming {
   message: RelayMessage | null;
 }
 
-/** För in anmälningar och avanmälningar. Returnerar adresser som ska få en bekräftelse. */
-export function applyMail(book: MailBook, incoming: Incoming[], password: string, now: number): string[] {
-  const confirm = new Set<string>();
+/** Adresser som ska få en bekräftelse. */
+export interface Confirm {
+  joined: string[];
+  reminders: string[];
+}
+
+/** Det som ska skickas när boken är sparad. */
+export interface MailOutbox extends Confirm {
+  due: Reminder[];
+}
+
+const isFull = (book: MailBook, address: string) =>
+  !(address in book.subscribers) && !(address in book.follow) && new Set([...Object.keys(book.subscribers), ...Object.keys(book.follow)]).size >= MAX_SUBSCRIBERS;
+
+/** För in anmälningar, påminnelser och avanmälningar. */
+export function applyMail(book: MailBook, incoming: Incoming[], password: string, now: number): Confirm {
+  const joined = new Set<string>();
+  const reminders = new Set<string>();
   for (const { id, message } of incoming) {
     if (book.seen[id]) continue;
     book.seen[id] = now;
     if (!message) continue;
     if (message.type === "leave") {
-      const address = Object.keys(book.subscribers).find((a) => leaveTokenOf(password, a) === message.token);
+      const address = [...Object.keys(book.subscribers), ...Object.keys(book.follow)].find((a) => leaveTokenOf(password, a) === message.token);
       if (address) {
         delete book.subscribers[address];
-        confirm.delete(address);
+        delete book.follow[address];
+        joined.delete(address);
+        reminders.delete(address);
       }
       continue;
     }
     const address = cleanAddress(message.address);
-    if (!isAddress(address) || !decode(message.code)) continue;
+    if (!isAddress(address) || isFull(book, address)) continue;
+    if (message.type === "remind") {
+      const before = book.follow[address];
+      // Den som har avslutat ska inte läggas till igen bara för att en gammal flik är öppen.
+      if (!before && !message.start) continue;
+      if (before && before.at > message.at) continue;
+      if (message.stop) {
+        delete book.follow[address];
+        reminders.delete(address);
+        continue;
+      }
+      book.follow[address] = cleanFollow(message, before);
+      if (!before) reminders.add(address);
+      continue;
+    }
+    if (!decode(message.code)) continue;
     if (book.subscribers[address] === message.code) continue;
-    if (!(address in book.subscribers) && Object.keys(book.subscribers).length >= MAX_SUBSCRIBERS) continue;
     book.subscribers[address] = message.code;
-    confirm.add(address);
+    joined.add(address);
   }
   for (const [id, at] of Object.entries(book.seen)) if (now - at > REMEMBER) delete book.seen[id];
-  return [...confirm];
+  return { joined: [...joined], reminders: [...reminders] };
 }
 
+const leaveUrl = (address: string, password: string, siteUrl: string) => `${siteUrl}#avsluta=${relaySecretOf(password)}.${leaveTokenOf(password, address)}`;
 const footer = (address: string, code: string, password: string, siteUrl: string) =>
-  `\n\nDu bevakar: ${describe(decode(code)!)}\nÄndra: ${siteUrl}#notiser\nAvsluta: ${siteUrl}#avsluta=${relaySecretOf(password)}.${leaveTokenOf(password, address)}\n`;
+  `\n\nDu bevakar: ${describe(decode(code)!)}\nÄndra: ${siteUrl}#notiser\nAvsluta: ${leaveUrl(address, password, siteUrl)}\n`;
+
+export function reminderStartMail(address: string, password: string, siteUrl: string): Mail {
+  return {
+    to: address,
+    subject: "Påminnelser från Hyresradar Stockholm är på",
+    text: `Du får ett mejl dagen innan sista anmälningsdag för lägenheter du sparat, och när det är dags att höra av dig till en värd på din kontaktlista.\n\nÄndra: ${siteUrl}#kontakter\n\nVar det inte du som slog på dem? Tryck på Avsluta.\nAvsluta alla mejl: ${leaveUrl(address, password, siteUrl)}\n`,
+  };
+}
+
+export function reminderMail({ address, saved, contacts }: Reminder, password: string, siteUrl: string, listings: Listing[], today: string): Mail | null {
+  const homes = saved.flatMap((id) => listings.find((l) => l.id === id) ?? []);
+  if (homes.length === 0 && contacts.length === 0) return null;
+  const first = homes[0];
+  const day = (l: Listing) => (l.applyBy === today ? "i dag" : "i morgon");
+  return {
+    to: address,
+    subject: first
+      ? homes.length === 1 ? `Sista anmälningsdag ${day(first)}: ${first.title}, ${first.area}` : `${homes.length} sparade lägenheter stänger snart`
+      : contacts.length === 1 ? `Dags att höra av dig till ${contacts[0]}` : `Dags att höra av dig till ${contacts.length} hyresvärdar`,
+    text: [
+      ...homes.map((l) => `Sista anmälningsdag är ${day(l)}.\n${listingText(l)}`),
+      contacts.length > 0 && `Dags att höra av dig till:\n${contacts.map((name) => `- ${name}`).join("\n")}\n\nBrev och kontaktuppgifter: ${siteUrl}#kontakter\nMarkera dem som kontaktade där, så räknas nästa påminnelse om.`,
+      `Avsluta alla mejl: ${leaveUrl(address, password, siteUrl)}\n`,
+    ].filter(Boolean).join("\n\n"),
+  };
+}
 
 export function welcomeMail(address: string, code: string, password: string, siteUrl: string, listings: Listing[]): Mail {
   const count = listings.filter((l) => matches(l, decode(code)!)).length;

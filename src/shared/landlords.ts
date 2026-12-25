@@ -136,35 +136,10 @@ export interface ManualLandlord {
   how: string;
   why: string;
   url: string;
-  /** Har hus innanför tullarna. */
-  innerCity?: true;
 }
 
 /** Vägar utan kötid som du behöver kolla själv. */
 export const MANUAL_LANDLORDS: ManualLandlord[] = [
-  {
-    name: "Libeno",
-    owner: "privat",
-    how: "Familjeägt bolag med hus på Sveavägen 59 och Högbergsgatan 64. Hemsidan säger inget om hur lägenheterna hyrs ut, så mejla eller ring och fråga.",
-    why: "Lediga lägenheter visas inte på hemsidan.",
-    url: "https://libeno.se/vara-fastigheter/",
-    innerCity: true,
-  },
-  {
-    name: "Liljeroth Fastigheter",
-    owner: "privat",
-    how: "Hyreslägenheter i Stockholm och Sundbyberg, med kontor på Polhemsgatan. Hemsidan säger inget om hur lägenheterna hyrs ut, så mejla och fråga.",
-    why: "Lediga lägenheter visas inte på hemsidan.",
-    url: "https://liljerothfastigheter.se/vara-fastigheter/",
-    innerCity: true,
-  },
-  {
-    name: "Hellströms Förvaltning",
-    owner: "privat",
-    how: "Litet familjeföretag i Stockholm utan kö. Du mejlar svar på deras frågor. De skriver att lediga lägenheter är ovanliga och att varje anmälan gäller en viss ledig lägenhet.",
-    why: "Lediga lägenheter visas inte på hemsidan.",
-    url: "https://hellstromsforvaltning.se/intresseanmalan-2/",
-  },
   {
     name: "Slättö",
     owner: "privat",
@@ -178,13 +153,6 @@ export const MANUAL_LANDLORDS: ManualLandlord[] = [
     how: "Samlar många privata värdar. De flesta annonser går på köpoäng, en mindre del på först till kvarn eller lottning.",
     why: "HomeQ tillåter inte automatisk hämtning. Skapa en egen bevakning där.",
     url: "https://www.homeq.se/search",
-  },
-  {
-    name: "Teoge",
-    owner: "privat",
-    how: "Lägenheter med kort varsel går till en intressepool, där sökande väljs ut genom urval eller lottning.",
-    why: "Lediga lägenheter visas inte öppet. Anmäl dig till poolen.",
-    url: "https://www.teoge.se/bostadssokande",
   },
   {
     name: "Väsbyhem Bolotto",
